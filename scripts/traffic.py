@@ -55,6 +55,11 @@ else:
         from contract import MAX_ALLOWED_HOSTS as MAX_ALLOWED_HOSTS
         from contract import validate_traffic_contract
 
+# Compatibility re-exports from ``contract`` (their single definition site).
+# ``MAX_ALLOWED_HOSTS`` is not referenced inside this module, so declaring it
+# here is what keeps static analyzers from flagging the binding as unused.
+__all__ = ["MAX_ALLOWED_HOSTS", "validate_traffic_contract"]
+
 TRAFFIC_CLASS_PROMPT = "prompt"
 TRAFFIC_CLASS_TOOL_RESULT = "tool-result"
 TRAFFIC_CLASS_TELEMETRY = "telemetry"
