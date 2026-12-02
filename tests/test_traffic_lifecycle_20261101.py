@@ -17,9 +17,8 @@ from pathlib import Path
 
 import pytest
 
-import scripts.audit_check as core
-import scripts.traffic as traffic_core
-import supervisor.traffic as sup
+from scripts import audit_check as core
+from scripts import traffic as traffic_core
 from scripts.traffic import (
     CertificateAuthority,
     CertificateError,
@@ -35,6 +34,7 @@ from scripts.traffic import (
     write_state,
     write_trust_marker,
 )
+from supervisor import traffic as sup
 from supervisor.cli import main
 from supervisor.gate import CompletionGate
 from supervisor.integrity import initialize_integrity

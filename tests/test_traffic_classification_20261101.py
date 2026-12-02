@@ -5,7 +5,7 @@ import hashlib
 
 import pytest
 
-import scripts.traffic as traffic_module
+from scripts import traffic as traffic_module
 from scripts.traffic import (
     MAX_DETECTION_LENGTH,
     MAX_DETECTIONS,
