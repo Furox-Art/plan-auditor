@@ -24,6 +24,7 @@ from typing import Any, cast
 
 from scripts import audit_check as core
 from scripts.traffic import (
+    REPORT_SCHEMA,
     CertificateAuthority,
     CertificateError,
     audit_records,
@@ -142,7 +143,7 @@ def build_traffic_report(
         contract = traffic_contract(loaded)
     except ValueError as exc:
         return {
-            "schema": "plan-auditor-traffic-report/v1",
+            "schema": REPORT_SCHEMA,
             "plan": key,
             "outcome": "INVALID",
             "ok": False,
@@ -151,7 +152,7 @@ def build_traffic_report(
             "chain": {},
         }
     report: dict[str, Any] = {
-        "schema": "plan-auditor-traffic-report/v1",
+        "schema": REPORT_SCHEMA,
         "plan": key,
         "allowed_hosts": contract["allowed_hosts"] if contract else [],
         "requests": 0,
