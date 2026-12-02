@@ -10,7 +10,9 @@ two structurally equal documents always produce identical bytes. That removes
 key-order and pretty-print ambiguity from every signature input in the project.
 
 A plan is untrusted input until a format-v4 (or newer) seal binds its full
-verification contract. ``exec_trust`` enforces that before anything executes.
+verification contract. The plan's ``traffic`` block is part of that contract, so
+its schema validation lives here as well (``validate_traffic_contract``);
+``exec_trust`` enforces the seal before anything executes.
 """
 from __future__ import annotations
 
@@ -46,6 +48,10 @@ SEAL_FORMAT_VERSION = 4
 MINIMUM_TRUSTED_SEAL_FORMAT = 4
 
 PLAN_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+#: Schema limits for the sealed ``traffic`` block's ``allowed_hosts`` list.
+MAX_ALLOWED_HOSTS = 256
+_ALLOWED_HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
 
 #: Recovery instructions quoted verbatim in trust failures so the operator is
 #: told exactly which command establishes trust instead of guessing.
@@ -86,6 +92,30 @@ def validate_plan_name(name: str | None) -> str | None:
     if "/" in value or "\\" in value:
         raise ValueError("invalid plan name; cannot contain a path separator")
     return value
+
+
+def validate_traffic_contract(value: Any) -> list[str]:
+    """Schema errors for a plan's ``traffic`` block, in deterministic order."""
+    if not isinstance(value, dict):
+        return ["must be an object"]
+    errors: list[str] = []
+    unknown = sorted(set(value) - {"allowed_hosts"})
+    if unknown:
+        errors.append(f"unknown key(s): {', '.join(unknown)}")
+    hosts = value.get("allowed_hosts")
+    if not isinstance(hosts, list) or not hosts:
+        errors.append("allowed_hosts must be a non-empty list of host names")
+        return errors
+    if len(hosts) > MAX_ALLOWED_HOSTS:
+        errors.append(f"allowed_hosts cannot exceed {MAX_ALLOWED_HOSTS} entries")
+    for index, host in enumerate(hosts):
+        if not isinstance(host, str) or not host.strip():
+            errors.append(f"allowed_hosts[{index}] must be a non-empty string")
+        elif not _ALLOWED_HOST_RE.fullmatch(host.strip()):
+            errors.append(
+                f"allowed_hosts[{index}] must be a host name without a scheme, port, or path"
+            )
+    return errors
 
 
 def contract_step(step: dict[str, Any]) -> dict[str, Any]:

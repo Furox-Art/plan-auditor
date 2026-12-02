@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-import scripts.traffic as traffic_core
 from scripts import audit_check as core
+from scripts import traffic as traffic_core
 from scripts.contract import contract_plan
 from scripts.traffic import (
     MAX_ALLOWED_HOSTS,

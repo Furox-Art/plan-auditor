@@ -37,8 +37,23 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import FrameType
-from typing import Any, BinaryIO, cast
+from typing import TYPE_CHECKING, Any, BinaryIO, cast
 from urllib.parse import urlsplit
+
+if TYPE_CHECKING:  # pragma: no cover - type checkers see the single package import
+    from scripts.contract import MAX_ALLOWED_HOSTS as MAX_ALLOWED_HOSTS
+    from scripts.contract import validate_traffic_contract
+else:
+    # Direct-script execution puts ``scripts/`` itself on sys.path, so
+    # ``contract`` is importable unprefixed. The runtime fallback preserves
+    # ``python scripts/traffic.py``; the TYPE_CHECKING branch keeps static
+    # analysis from seeing the names bound twice.
+    try:
+        from scripts.contract import MAX_ALLOWED_HOSTS as MAX_ALLOWED_HOSTS
+        from scripts.contract import validate_traffic_contract
+    except ImportError:
+        from contract import MAX_ALLOWED_HOSTS as MAX_ALLOWED_HOSTS
+        from contract import validate_traffic_contract
 
 TRAFFIC_CLASS_PROMPT = "prompt"
 TRAFFIC_CLASS_TOOL_RESULT = "tool-result"
@@ -56,7 +71,6 @@ TRAFFIC_CLASSES = (
 MAX_SCAN_BYTES = 1_048_576
 MAX_DETECTIONS = 100
 MAX_DETECTION_LENGTH = 512
-MAX_ALLOWED_HOSTS = 256
 MAX_BODY_BYTES = 16 * 1024 * 1024
 MAX_HEADER_BYTES = 64 * 1024
 REPORT_SCHEMA = "plan-auditor-traffic-report/v1"
@@ -126,7 +140,6 @@ _ENV_PATTERNS = (
     ),
     re.compile(r"\b(?:env|environment)\.([A-Z][A-Z0-9_]{2,})\b"),
 )
-_ALLOWED_HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
 _PLAN_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _TLS_HOST_RE = re.compile(r"^[A-Za-z0-9.:-]+$")
 
@@ -180,30 +193,6 @@ TRUST_FILE = "trust.json"
 
 
 # ------------------------------------------------------------------ contract
-
-
-def validate_traffic_contract(value: Any) -> list[str]:
-    """Schema errors for a plan's ``traffic`` block, in deterministic order."""
-    if not isinstance(value, dict):
-        return ["must be an object"]
-    errors: list[str] = []
-    unknown = sorted(set(value) - {"allowed_hosts"})
-    if unknown:
-        errors.append(f"unknown key(s): {', '.join(unknown)}")
-    hosts = value.get("allowed_hosts")
-    if not isinstance(hosts, list) or not hosts:
-        errors.append("allowed_hosts must be a non-empty list of host names")
-        return errors
-    if len(hosts) > MAX_ALLOWED_HOSTS:
-        errors.append(f"allowed_hosts cannot exceed {MAX_ALLOWED_HOSTS} entries")
-    for index, host in enumerate(hosts):
-        if not isinstance(host, str) or not host.strip():
-            errors.append(f"allowed_hosts[{index}] must be a non-empty string")
-        elif not _ALLOWED_HOST_RE.fullmatch(host.strip()):
-            errors.append(
-                f"allowed_hosts[{index}] must be a host name without a scheme, port, or path"
-            )
-    return errors
 
 
 def traffic_contract(plan: Mapping[str, Any]) -> dict[str, Any] | None:

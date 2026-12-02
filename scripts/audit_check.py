@@ -33,25 +33,20 @@ from typing import TYPE_CHECKING, Any, NoReturn
 
 if TYPE_CHECKING:  # pragma: no cover - type checkers see the single package import
     from scripts.check_isolation import check_launch_options
-    from scripts.contract import PlanTrustError
+    from scripts.contract import PlanTrustError, validate_traffic_contract
     from scripts.exec_trust import require_plan_trust
-    from scripts.traffic import validate_traffic_contract
 else:
     # Direct-script execution puts ``scripts/`` itself on sys.path, so these are
     # importable unprefixed. The runtime fallback is required; the TYPE_CHECKING
     # branch keeps static analysis from seeing the names bound twice.
     try:
         from scripts.check_isolation import check_launch_options
-        from scripts.contract import PlanTrustError
+        from scripts.contract import PlanTrustError, validate_traffic_contract
         from scripts.exec_trust import require_plan_trust
     except ImportError:
         from check_isolation import check_launch_options
-        from contract import PlanTrustError
+        from contract import PlanTrustError, validate_traffic_contract
         from exec_trust import require_plan_trust
-    try:
-        from scripts.traffic import validate_traffic_contract
-    except ImportError:
-        from traffic import validate_traffic_contract
 
 try:
     from scripts.integrity import (
