@@ -57,8 +57,9 @@ pip install plan-auditor           # into the current environment / virtualenv
 ```
 
 Python 3.11 or newer, no third-party runtime dependencies. The npm package is a thin Node
-launcher for the same CLI and needs Python on `PATH`. The examples call the interpreter
-`python`; on a system that only ships `python3`, use a virtualenv that provides `python`.
+launcher for the same CLI; it needs Node.js 22.14 or newer and Python on `PATH`. The
+examples call the interpreter `python`; on a system that only ships `python3`, use a
+virtualenv that provides `python`.
 In CI, add `- uses: Furox-Art/plan-auditor@main` with `path: .` — see
 [integrations](https://github.com/Furox-Art/plan-auditor/blob/main/docs/integrations.md).
 
@@ -228,7 +229,7 @@ Reading order starts at [docs/index.md](https://github.com/Furox-Art/plan-audito
 | Plan schema and check types | [plan-format.md](https://github.com/Furox-Art/plan-auditor/blob/main/references/plan-format.md) |
 
 Entry points: the `plan-auditor` CLI (`request`, `plan`, `evidence`, `integrity`,
-`supervisor`, `task`, `agents`, `run`, `validate`, `audit`, `doctor`); the core
+`supervisor`, `task`, `agents`, `run`, `validate`, `audit`, `traffic`, `doctor`); the core
 `python scripts/audit_check.py` (`validate`, `run`, `audit`, `status`, `snapshot`,
 `rollback`); and `plan-auditor-formalize`, `plan-auditor-formal` (`verify`,
 `export-pddl`, `make-check`) and `plan-auditor-migrate-seal`.
@@ -239,8 +240,10 @@ proven, `1` failed, `2` blocked, `3` `UNKNOWN` — and `3` withholds completion 
 passing it. The npm launcher mirrors them and fails closed. Runnable example:
 [`examples/fib/`](https://github.com/Furox-Art/plan-auditor/tree/main/examples/fib).
 
-No rendered documentation site exists yet. `mkdocs build --strict` is a required CI check,
-so the Markdown is known to build, but nothing serves it; build it with
+The rendered documentation site is live at https://furox-art.github.io/plan-auditor/.
+The docs workflow (`.github/workflows/docs.yml`) builds it with
+`mkdocs build --site-dir site` and deploys the artifact to GitHub Pages via
+`actions/deploy-pages` on every push to `main`. To preview locally, run
 `python -m pip install mkdocs-material && mkdocs serve`. Files GitHub already renders:
 [SKILL.md](https://github.com/Furox-Art/plan-auditor/blob/main/SKILL.md) ·
 [CONTRIBUTING.md](https://github.com/Furox-Art/plan-auditor/blob/main/CONTRIBUTING.md) ·
