@@ -6,6 +6,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from supervisor.cli import main
@@ -41,15 +43,37 @@ def test_cli_audit_requires_seal(tmp_path: Path) -> None:
     assert main(["audit", str(tmp_path)]) == 2
 
 
-def test_cli_plan_verify_seals_full_contract(tmp_path: Path) -> None:
+@pytest.mark.parametrize("selection", [[], ["--plan", "default"]])
+def test_cli_plan_verify_seals_full_contract(tmp_path: Path, selection) -> None:
     _write_plan(tmp_path)
-    assert main(["plan", "verify", str(tmp_path)]) == 0
+    assert main(["plan", "verify", str(tmp_path), *selection]) == 0
     seal = json.loads((tmp_path / ".plan-auditor" / "seal.json").read_text(encoding="utf-8"))
     assert seal["format_version"] == 4
     assert seal["requirements"][0]["id"] == "REQ-001"
     assert seal["steps"][0]["covers"] == ["REQ-001"]
     assert seal["steps"][0]["verify"][0]["type"] == "run"
     assert seal["environment"]["profile"] == "standard"
+
+
+@pytest.mark.parametrize("name", ["default", "extra"])
+@pytest.mark.parametrize("selection", [[], ["--plan", "default"]])
+def test_cli_malformed_named_plan_blocks_primary_sealing(tmp_path: Path, name, selection, capsys) -> None:
+    _write_plan(tmp_path)
+    pg = tmp_path / ".plan-auditor"
+    primary = (pg / "plan.json").read_bytes()
+    folder = pg / "plans"
+    folder.mkdir()
+    named = folder / f"{name}.json"
+    named.write_text("{malformed", encoding="utf-8")
+
+    assert main(["plan", "verify", str(tmp_path), *selection]) != 0
+    output = capsys.readouterr()
+    assert name in output.out + output.err
+    assert "Traceback" not in output.out + output.err
+    assert not (pg / "seal.json").exists()
+    assert not list((pg / "seals").glob("*.json"))
+    assert (pg / "plan.json").read_bytes() == primary
+    assert named.read_text(encoding="utf-8") == "{malformed"
 
 
 def test_cli_audit_runs_fresh_core_and_passes(tmp_path: Path, monkeypatch) -> None:
