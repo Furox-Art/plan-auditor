@@ -29,6 +29,7 @@ import threading
 import time
 import zipfile
 from contextlib import contextmanager
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, NoReturn
 
 if TYPE_CHECKING:  # pragma: no cover - type checkers see the single package import
@@ -86,7 +87,7 @@ except ImportError:
     )
 from supervisor.evidence import load_evidence_head as supervisor_load_evidence_head
 from supervisor.evidence import verify_evidence_head as supervisor_verify_evidence_head
-from supervisor.plans import MAX_PLAN_BYTES
+from supervisor.plans import MAX_PLAN_BYTES, PlanRef, load_plan_ref
 
 PG_DIR = ".plan-auditor"
 EVIDENCE_HEAD = "evidence.head.json"
@@ -360,8 +361,10 @@ def load_plan(base, name=None):
             f"HATA: plan cok buyuk: {path} ({size} bayt, sinir {MAX_PLAN_BYTES} bayt); "
             "plani kucultun veya adlandirilmis planlara bolun"
         )
-    with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
+    try:
+        return load_plan_ref(PlanRef(plan_key(name), Path(path)))
+    except (OSError, ValueError) as exc:
+        sys.exit("HATA: %s" % exc)
 
 
 def save_plan(base, plan, name=None):

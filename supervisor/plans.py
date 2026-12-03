@@ -127,6 +127,9 @@ def iter_plan_refs(root: str | Path) -> Iterator[PlanRef]:
             # Unsafe plan-like files are blocking state; silently skipping them
             # could hide an unfinished plan from aggregate completion.
             raise
+        # Otherwise alias resolution silently substitutes the canonical plan.json.
+        if name == "default":
+            raise PlanNameError(f"reserved plan name 'default' in named plan directory: {path}")
         safe_path = plan_path(root, name)
         if not safe_path.is_file():
             raise PlanNameError(f"named plan is not a regular file: {safe_path}")

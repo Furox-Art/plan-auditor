@@ -6,11 +6,13 @@ import builtins
 import runpy
 from pathlib import Path
 
+import pytest
+
 from scripts import audit_check as ac
 from scripts import traffic as tc
 
 
-def test_direct_file_execution_uses_validated_unprefixed_fallbacks(monkeypatch):
+def test_direct_file_execution_uses_validated_unprefixed_fallbacks(monkeypatch, tmp_path):
     root = Path(ac.__file__).resolve().parent
     monkeypatch.syspath_prepend(str(root))
     actual = builtins.__import__
@@ -36,6 +38,13 @@ def test_direct_file_execution_uses_validated_unprefixed_fallbacks(monkeypatch):
     assert "scripts.plan_graph" in observed
     assert callable(result["verify_chain"])
     assert callable(result["validate_plan"])
+    path = tmp_path / ".plan-auditor" / "plan.json"
+    path.parent.mkdir()
+    path.write_text('{"steps": []}', encoding="utf-8")
+    assert result["load_plan"](str(tmp_path), "default") == {"steps": []}
+    path.write_text('{"steps": [], "steps": []}', encoding="utf-8")
+    with pytest.raises(SystemExit, match="HATA:.*duplicate plan JSON key: steps"):
+        result["load_plan"](str(tmp_path), "default")
 
 
 def test_traffic_direct_file_execution_falls_back_to_unprefixed_contract(monkeypatch):

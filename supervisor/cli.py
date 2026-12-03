@@ -365,10 +365,10 @@ def cmd_plan_verify(args: argparse.Namespace) -> int:
     root = _root(args.dir)
     try:
         refs = _selected_refs(root, args.plan)
+        request_status, request_alignment, request_errors = _request_gate(root)
     except (FileNotFoundError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return ExitCode.VERIFICATION_FAILED
-    request_status, request_alignment, request_errors = _request_gate(root)
     if request_errors:
         _json({"outcome": "FAIL", "request_contract": request_status.as_dict(), "request_errors": request_errors})
         return ExitCode.REQUEST_REFUSED

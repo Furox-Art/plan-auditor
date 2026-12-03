@@ -65,11 +65,39 @@ def test_plan_discovery_yields_only_recorded_safe_json(tmp_path):
     (root / "plan.json").write_text('{"steps":[]}')
     folder = root / "plans"
     folder.mkdir()
-    (folder / "verified.json").write_text('{"steps":[]}')
+    for name in ("zeta", "verified", "Alpha"):
+        (folder / f"{name}.json").write_text('{"steps":[]}')
     (folder / "ignored.txt").write_text("not-plan")
     refs = plans.all_plan_refs(tmp_path)
-    assert [r.name for r in refs] == ["default", "verified"]
-    assert [plans.load_plan_ref(r) for r in refs] == [{"steps": []}, {"steps": []}]
+    assert [r.name for r in refs] == ["default", "Alpha", "verified", "zeta"]
+    assert [plans.load_plan_ref(r) for r in refs] == [{"steps": []}] * 4
+
+
+@pytest.mark.parametrize("canonical_exists", [False, True])
+@pytest.mark.parametrize("content", ['{"steps":[]}', "{malformed"])
+def test_named_default_is_reserved_even_without_canonical_plan(tmp_path, canonical_exists, content):
+    root = tmp_path / ".plan-auditor"
+    folder = root / "plans"
+    folder.mkdir(parents=True)
+    canonical = root / "plan.json"
+    if canonical_exists:
+        canonical.write_text('{"steps":[]}', encoding="utf-8")
+    named = folder / "default.json"
+    named.write_text(content, encoding="utf-8")
+    # Explicit default remains the canonical API alias, never the named file.
+    assert plans.plan_path(tmp_path, "default") == canonical
+    with pytest.raises(plans.PlanNameError, match="reserved.*default"):
+        plans.all_plan_refs(tmp_path)
+    assert named.read_text(encoding="utf-8") == content
+    assert canonical.exists() == canonical_exists
+
+
+def test_unsafe_named_json_is_blocking_not_silently_skipped(tmp_path):
+    folder = tmp_path / ".plan-auditor" / "plans"
+    folder.mkdir(parents=True)
+    (folder / "bad name.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(plans.PlanNameError, match="plan name must match"):
+        plans.all_plan_refs(tmp_path)
 
 
 def test_plan_directory_with_plan_json_as_directory_fails_closed(tmp_path):
