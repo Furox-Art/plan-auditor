@@ -1,16 +1,16 @@
 {
-  "lines": 281,
-  "words": 1728,
+  "lines": 284,
   "sections": {
+    "Documentation": 36,
+    "Honest limits": 17,
+    "How it works": 20,
+    "Install": 18,
+    "Quick start (verified, 5 minutes)": 112,
+    "Related projects": 14,
     "The problem": 6,
     "The solution": 21,
-    "Who it is for": 6,
-    "Install": 17,
-    "Quick start (verified, 5 minutes)": 112,
-    "How it works": 20,
     "Use it as an Agent Skill": 10,
-    "Documentation": 34,
-    "Honest limits": 17,
-    "Related projects": 14
-  }
+    "Who it is for": 6
+  },
+  "words": 1743
 }
