@@ -78,9 +78,9 @@ tree while looking authoritative.
 
 ### What CI enforces on every pull request
 
-`main` is protected by a ruleset with no bypass actors, including for admins, so
-none of these gates can be skipped by pushing to `main`. The required checks are
-listed in
+`main` is protected by a ruleset that requires a pull request and the checks
+below. The ruleset has exactly one bypass actor, the repository admin role, so an
+admin push to `main` can still skip these gates. The required checks are listed in
 [`.github/branch-protection-required.md`](https://github.com/Furox-Art/plan-auditor/blob/main/.github/branch-protection-required.md).
 
 | Gate | Fails when |
