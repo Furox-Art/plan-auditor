@@ -26,6 +26,14 @@ All notable changes to plan-auditor. Versions are published to PyPI and npm.
   the same 3.11/3.12/3.13 matrix as `python-compat`, plus the Fibonacci
   regression. The documented registry-lock quarantine is unchanged and still
   enforced by every Linux job.
+- The ruff and mypy ratchet baselines were re-recorded against the tools CI
+  actually pins. The mypy baseline had been recorded with mypy 1.18.2 while
+  `lint.yml` installs 2.4.0, and both baselines had drifted below the current
+  tree, so the ratchets were granting 120 findings of unused headroom
+  (ruff 861 -> 779, mypy 434 -> 396) — enough for a real regression to land
+  without failing. `quality_ratchet.py` now enforces `EXPECTED_TOOL_VERSIONS`,
+  which was declared but never referenced, so a baseline recorded under a
+  different tool release fails loudly instead of silently granting headroom.
 
 ### Added
 
