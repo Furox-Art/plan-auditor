@@ -8,6 +8,7 @@ Run:  python .github/scripts/check_workflow_permissions_controls.py
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CHECKER = ROOT / ".github" / "scripts" / "check_workflows.py"
 RELEASE = ROOT / ".github" / "workflows" / "release.yml"
+
+PINNED_GH_RELEASE = re.compile(r"uses: softprops/action-gh-release@[0-9a-f]{40}")
 
 # (label, find, replace, substring the failure message must contain)
 CONTROLS = [
@@ -52,13 +55,15 @@ CONTROLS = [
         "      id-token: write\n      contents: write\n",
         "mints an OIDC attestation but is also granted write scope",
     ),
-    (
-        "github-release action unpinned to a full SHA",
-        "uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4",
-        "uses: softprops/action-gh-release@v3.0.4",
-        "not pinned to a full 40-character commit SHA",
-    ),
 ]
+
+# The pinned SHA of the release action changes whenever Dependabot bumps it, so
+# this control reads the current pin out of the tree instead of naming one.
+UNPINNED_GH_RELEASE = (
+    "github-release action unpinned to a full SHA",
+    "uses: softprops/action-gh-release@v3",
+    "not pinned to a full 40-character commit SHA",
+)
 
 
 def run_checker() -> tuple[int, str]:
@@ -84,7 +89,17 @@ def main() -> int:
     else:
         print("    PASS exit=0")
 
-    for label, find, replace, expected in CONTROLS:
+    controls = list(CONTROLS)
+    label, replace, expected = UNPINNED_GH_RELEASE
+    match = PINNED_GH_RELEASE.search(original)
+    if match is None:
+        failures += 1
+        print(f"=== {label} ===")
+        print("    FAIL release.yml has no pinned softprops/action-gh-release step")
+    else:
+        controls.append((label, match.group(0), replace, expected))
+
+    for label, find, replace, expected in controls:
         if original.count(find) != 1:
             failures += 1
             print(f"=== {label} ===")
