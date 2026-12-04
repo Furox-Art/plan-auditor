@@ -26,8 +26,18 @@ gh api repos/Furox-Art/plan-auditor/rulesets/24360871
   (`strict_required_status_checks_policy: true`).
 - **Block force pushes** (`non_fast_forward`).
 - **Block branch deletion** (`deletion`).
-- **No bypass actors.** `bypass_actors` is empty and the ruleset cannot be
-  bypassed, including by repository admins.
+- **One bypass actor — the repository admin role.** `bypass_actors` is **not**
+  empty. The live ruleset contains a single entry,
+  `{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}`, so
+  a repository-role actor can bypass every rule above, including the required
+  status checks. The API confirms the effect: `GET .../rulesets/24360871` returns
+  `"current_user_can_bypass": "always"` for the repository administrator.
+
+  This means the ruleset is a *default-deny* control for everyone except the
+  owner, not an unbypassable gate. Closing the hole requires a repository
+  settings change (`bypass_actors: []`), which no file in this repository can
+  perform; verify with the command above and fix it in the ruleset UI or via
+  `gh api -X PUT`.
 
 ### Why zero approving reviews
 
@@ -46,8 +56,7 @@ The safety property is preserved by the controls that do work here:
   still block a merge.
 - The twelve required status checks run on the exact commit being merged with
   `strict_required_status_checks_policy: true`, so unreviewed code still cannot
-  land without passing CI.
-- Nothing bypasses the ruleset, admins included.
+  land without passing CI — **unless** the bypass actor described above is used.
 
 If this repository ever gains a second maintainer, raise the count back to 1 and
 set `require_last_push_approval` — the compensating controls above are what makes
