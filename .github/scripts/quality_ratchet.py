@@ -28,6 +28,8 @@ BASELINE_DIR = ROOT / ".github" / "baselines"
 
 # Recorded against these exact tool versions. A tool upgrade legitimately changes
 # finding counts, so the workflow pins the version and this constant documents it.
+# `evaluate` enforces it: a baseline recorded under one release and enforced
+# under another is not a ratchet, it is a headroom grant.
 EXPECTED_TOOL_VERSIONS = {"ruff": "0.16", "mypy": "2.4"}
 
 # Tools that scan the same tree. Paths that are generated or vendored are not
@@ -132,6 +134,21 @@ def evaluate(tool: str, current: Counter, total: int, baseline: dict) -> int:
     print(f"tool version:   {tool_version}")
     print(f"baseline total: {recorded_total}")
     print(f"current total:  {total}")
+
+    expected = EXPECTED_TOOL_VERSIONS[tool]
+    running_version = _run(tool, "--version").stdout.strip()
+    print(f"running tool:   {running_version}")
+    for label, actual in (("baseline", tool_version), ("running tool", running_version)):
+        if expected not in str(actual):
+            print(
+                f"\n{tool} ratchet FAILED: the {label} version {actual!r} is not the "
+                f"pinned {expected!r} release named in EXPECTED_TOOL_VERSIONS.\n"
+                "Finding counts are only comparable between runs of the same tool "
+                "release, so a baseline recorded under one version and enforced under "
+                "another grants silent headroom. Confirm the workflow still pins "
+                f"{expected}, then re-record deliberately with --write-baseline."
+            )
+            return 1
 
     regressions: list[str] = []
     for code in sorted(set(recorded) | set(current)):
