@@ -270,30 +270,15 @@ The docs workflow (`.github/workflows/docs.yml`) builds it with
 
 ## Releasing
 
-Both registries are released from `main` by one trigger. `.github/workflows/release.yml`
-(PyPI) and `.github/workflows/npm-publish.yml` (npm) run on `workflow_dispatch` and on a
-push to `main` that touches `.github/pypi-release-trigger`; every job is gated on
-`github.ref == 'refs/heads/main'`.
-
-- **PyPI.** `package-preflight` installs the package, runs `python -m pytest tests/ -q`,
-  builds with `python -m build`, checks `twine check --strict dist/*` and
-  `.github/scripts/check_dist_assets.py`; `wheel-preflight` builds a real wheel and runs
-  the CLI smoke test on Linux, Windows and macOS. The `publish` job downloads those same
-  distributions and uploads them through OIDC trusted publishing — no long-lived PyPI
-  token exists in repository secrets — then polls PyPI until the version is readable and
-  the sha256 digests match. A version already fully on PyPI is skipped; a partial one
-  uploads only the missing file. `github-release` then creates the GitHub release
-  `v<version>` with generated notes, unless that release already exists.
-- **npm.** The `verify` job runs the launcher and packed-tarball gates (`npm test`,
-  `test:contract`, `test:publish-modes`, `test:lifecycle`, `test:gate`). The `publish`
-  job refuses a version already on the registry and refuses packed files that differ
-  from the commit that introduced the version, then runs
-  `npm publish --access public --provenance` over OIDC trusted publishing and polls the
-  registry until the version is readable. A `workflow_dispatch` with
-  `use_token_fallback: true` publishes with the `NPM_TOKEN` secret instead, which cannot
-  produce provenance.
-- Both workflows require one version across every source
-  (`.github/scripts/check_version_lockstep.py`) before anything is uploaded.
+Both registries are released from `main` by one trigger: a `workflow_dispatch`, or a
+push that touches `.github/pypi-release-trigger`. `release.yml` publishes to PyPI over
+OIDC trusted publishing, which is its only path — no PyPI token exists in repository
+secrets. `npm-publish.yml` publishes to npm the same way with `--provenance`; only an
+explicit `use_token_fallback` dispatch swaps in the `NPM_TOKEN` secret, and that path
+cannot produce provenance. Every job is gated on `github.ref == 'refs/heads/main'`, and
+`.github/scripts/check_version_lockstep.py` requires one version across every source
+before anything is uploaded. Preflight gates and per-registry publish rules:
+[release status](https://github.com/Furox-Art/plan-auditor/blob/main/docs/release-status.md#how-a-release-happens).
 
 ## Related projects
 

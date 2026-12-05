@@ -18,17 +18,16 @@ Usage::
     python docs/check_readme_size.py --report   # print the table, do not fail
     python docs/check_readme_size.py --update   # record the current size as the budget
 
-``--update`` is deliberately not free: it only lowers or raises the recorded
-budget when the README is *smaller* than it, and it prints what it changed. A
-budget that ratchets upward without anyone reading the diff is worse than no
-guard, so run it deliberately and read the output.
+``--update`` is deliberately not free: it records the current size as the new budget
+and warns when that raises the budget, so the change has to be read rather than
+absorbed silently. A budget that ratchets upward without anyone reading the diff is
+worse than no guard, so run it deliberately and read the output.
 
 Baseline lives next to this file in ``docs/readme_size_baseline.json``.
 
-CI wiring: this script is not referenced by any workflow in this repository. To
-enforce it, add a job to ``.github/workflows/lint.yml`` (or ``build.yml``) that
-runs ``python docs/check_readme_size.py`` and then add the check name to the
-``main-branch-protection`` ruleset, or the merge will not be blocked by it.
+CI wiring: ``.github/workflows/lint.yml`` runs ``python docs/check_readme_size.py`` on
+every push and pull request. Keep that step, and keep the check name in the
+``main-branch-protection`` ruleset, or a regression will not be blocked.
 """
 from __future__ import annotations
 

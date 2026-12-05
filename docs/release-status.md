@@ -112,6 +112,34 @@ Skill assets namespaced under `plan_auditor_skill/`, which is where a `pip` inst
 finds `SKILL.md`, `hooks/`, `references/` and the Node launcher. See
 [Integrations](integrations.md) for the exact path.
 
+## How a release happens
+
+Both registries are released from `main` by one trigger: a `workflow_dispatch`, or a
+push to `main` that touches `.github/pypi-release-trigger`. Every job is gated on
+`github.ref == 'refs/heads/main'`.
+
+- **PyPI** (`.github/workflows/release.yml`). `package-preflight` installs the package,
+  runs `python -m pytest tests/ -q`, builds with `python -m build`, checks
+  `twine check --strict dist/*` and `.github/scripts/check_dist_assets.py`;
+  `wheel-preflight` builds a real wheel and runs the CLI smoke test on Linux, Windows
+  and macOS. The `publish` job downloads those same distributions and uploads them
+  through OIDC trusted publishing — no long-lived PyPI token exists in repository
+  secrets, and there is no token fallback on this path — then polls PyPI until the
+  version is readable and the sha256 digests match.
+  A version already fully on PyPI is skipped; a partial one uploads only the missing
+  file. `github-release` then creates the GitHub release `v<version>` with generated
+  notes, unless that release already exists.
+- **npm** (`.github/workflows/npm-publish.yml`). The `verify` job runs the launcher and
+  packed-tarball gates (`npm test`, `test:contract`, `test:publish-modes`,
+  `test:lifecycle`, `test:gate`). The `publish` job refuses a version already on the
+  registry and refuses packed files that differ from the commit that introduced the
+  version, then runs `npm publish --access public --provenance` over OIDC trusted
+  publishing and polls the registry until the version is readable. A
+  `workflow_dispatch` with `use_token_fallback: true` publishes with the `NPM_TOKEN`
+  secret instead, which cannot produce provenance.
+- Both workflows require one version across every source
+  (`.github/scripts/check_version_lockstep.py`) before anything is uploaded.
+
 ## Checking these claims yourself
 
 Every version, hash and endpoint on this page is re-checkable:

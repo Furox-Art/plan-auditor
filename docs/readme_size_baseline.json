@@ -1,5 +1,5 @@
 {
-  "lines": 284,
+  "lines": 296,
   "sections": {
     "Documentation": 36,
     "Honest limits": 17,
@@ -7,10 +7,11 @@
     "Install": 18,
     "Quick start (verified, 5 minutes)": 112,
     "Related projects": 14,
+    "Releasing": 11,
     "The problem": 6,
     "The solution": 21,
     "Use it as an Agent Skill": 10,
     "Who it is for": 6
   },
-  "words": 1743
+  "words": 1849
 }
