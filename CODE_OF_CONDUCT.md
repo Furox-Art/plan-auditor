@@ -59,21 +59,23 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-**177975472+Furox-Art@users.noreply.github.com** (the address published on this project's npm
-maintainer record). All complaints will be reviewed and investigated promptly and
-fairly.
+reported to the project maintainer, **@Furox-Art**, through GitHub at
+<https://github.com/Furox-Art>. All complaints will be reviewed and investigated
+promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
 reporter of any incident.
 
-**Do not report Code of Conduct violations through GitHub Issues.** A public
-issue thread exposes the reporter and permanently publishes the allegation before
-anyone has reviewed it. Use the email address above instead.
+**Do not report Code of Conduct violations through a public GitHub issue.** A
+public issue thread exposes the reporter and permanently publishes the allegation
+before anyone has reviewed it. Ask @Furox-Art on GitHub for a private enforcement
+channel instead; if you cannot reach one, open a minimal issue that says only
+that you need to speak with the maintainer privately, without names, logs,
+screenshots or incident details.
 
 For anything that is a security vulnerability rather than a conduct matter, use
 the private route in [SECURITY.md](https://github.com/Furox-Art/plan-auditor/blob/main/SECURITY.md)
-rather than this address.
+instead.
 
 ## Enforcement Guidelines
 
