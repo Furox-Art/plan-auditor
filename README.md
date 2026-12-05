@@ -268,13 +268,40 @@ The docs workflow (`.github/workflows/docs.yml`) builds it with
 - Maintained by one person, with no external contributors yet. That means
   slow review, not unwanted contributions.
 
+## Releasing
+
+Both registries are released from `main` by one trigger. `.github/workflows/release.yml`
+(PyPI) and `.github/workflows/npm-publish.yml` (npm) run on `workflow_dispatch` and on a
+push to `main` that touches `.github/pypi-release-trigger`; every job is gated on
+`github.ref == 'refs/heads/main'`.
+
+- **PyPI.** `package-preflight` installs the package, runs `python -m pytest tests/ -q`,
+  builds with `python -m build`, checks `twine check --strict dist/*` and
+  `.github/scripts/check_dist_assets.py`; `wheel-preflight` builds a real wheel and runs
+  the CLI smoke test on Linux, Windows and macOS. The `publish` job downloads those same
+  distributions and uploads them through OIDC trusted publishing — no long-lived PyPI
+  token exists in repository secrets — then polls PyPI until the version is readable and
+  the sha256 digests match. A version already fully on PyPI is skipped; a partial one
+  uploads only the missing file. `github-release` then creates the GitHub release
+  `v<version>` with generated notes, unless that release already exists.
+- **npm.** The `verify` job runs the launcher and packed-tarball gates (`npm test`,
+  `test:contract`, `test:publish-modes`, `test:lifecycle`, `test:gate`). The `publish`
+  job refuses a version already on the registry and refuses packed files that differ
+  from the commit that introduced the version, then runs
+  `npm publish --access public --provenance` over OIDC trusted publishing and polls the
+  registry until the version is readable. A `workflow_dispatch` with
+  `use_token_fallback: true` publishes with the `NPM_TOKEN` secret instead, which cannot
+  produce provenance.
+- Both workflows require one version across every source
+  (`.github/scripts/check_version_lockstep.py`) before anything is uploaded.
+
 ## Related projects
 
 Part of the Furox scientific-computing portfolio: independently versioned projects that pair agent-facing interfaces (MCP servers and Agent Skills) with deterministic, fail-closed verification.
 
 - [scientific-computing-system](https://github.com/Furox-Art/scientific-computing-system) — zero-dependency Python numerics with run manifests.
 - [scientific-computing-system-2.0](https://github.com/Furox-Art/scientific-computing-system-2.0) — NumPy/SciPy/pandas build with replayable fit records.
-- [scientific-toolkit](https://github.com/Furox-Art/scientific-toolkit) — MCP gateway over nine research tools.
+- [scientific-toolkit](https://github.com/Furox-Art/scientific-toolkit) — MCP gateway over 15 local tools (14 remote plus the local-only `plan_auditor_audit`) and a catalog of 13 public projects.
 - [axiomize](https://github.com/Furox-Art/axiomize) — unit-checked modeling engine with SBML, CellML and Modelica export.
 - [axiomize-quantum-skills-2.0](https://github.com/Furox-Art/axiomize-quantum-skills-2.0) — modeling engine plus quantum-inspired reasoning bundle.
 - [quantum-reasoning-skill](https://github.com/Furox-Art/quantum-reasoning-skill) — agent skill that keeps competing hypotheses alive.
