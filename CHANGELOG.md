@@ -42,6 +42,15 @@ All notable changes to plan-auditor. Versions are published to PyPI and npm.
   installed-distribution contract, and a contributor guide in CONTRIBUTING.md.
   mutmut stays a development-only tool; runtime dependencies remain empty.
 
+## 2.6.6 — 2026-12-05
+
+- Maintenance release: no behaviour change. The version moves to 2.6.6 in
+  `pyproject.toml`, `supervisor/__init__.py`, `package.json`, `SKILL.md`,
+  `CITATION.cff`, `codemeta.json` and `.github/pypi-release-trigger`. README,
+  SECURITY.md, `docs/index.md` and `docs/release-status.md` move with it, and
+  so does the attestation guard pin. The npm publish guard only publishes from
+  a version-bump commit, so the bump is the release.
+
 ## 2.6.5 — 2026-11-08
 
 - The 2.6.4 tree failed every release gate for reasons the bump itself created:
