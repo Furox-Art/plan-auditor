@@ -605,6 +605,8 @@ def audit_records(
     secret_hits: dict[tuple[str, str], int] = {}
     unrecognized: set[str] = set()
     per_session: dict[str, int] = {}
+    per_session_seqs: dict[str, list[Any]] = {}
+    unattributed_requests = 0
 
     for record in records:
         mode = record.get("mode")
@@ -651,8 +653,11 @@ def audit_records(
         if host:
             hosts[host.lower()] = hosts.get(host.lower(), 0) + 1
         session_id = record.get("session_id")
-        if isinstance(session_id, str):
+        if isinstance(session_id, str) and session_id:
             per_session[session_id] = per_session.get(session_id, 0) + 1
+            per_session_seqs.setdefault(session_id, []).append(seq)
+        else:
+            unattributed_requests += 1
         for hit in record.get("secret_hits", []) or []:
             if not isinstance(hit, dict):
                 continue
@@ -668,6 +673,12 @@ def audit_records(
         session_id = record.get("session_id")
         if not isinstance(session_id, str) or not session_id:
             session_problems.append({"kind": "invalid-session", "detail": "missing session_id"})
+            continue
+        if session_id in declared_sessions:
+            session_problems.append({
+                "kind": "duplicate-session-record",
+                "session_id": session_id,
+            })
             continue
         declared_sessions.add(session_id)
         declared = record.get("requests")
@@ -695,6 +706,19 @@ def audit_records(
             "kind": "requests-without-closing-session",
             "sessions": orphan_sessions,
         })
+    if unattributed_requests:
+        session_problems.append({
+            "kind": "requests-without-session",
+            "count": unattributed_requests,
+        })
+    for session_id in sorted(declared_sessions):
+        seqs = per_session_seqs.get(session_id, [])
+        if seqs != list(range(1, len(seqs) + 1)):
+            session_problems.append({
+                "kind": "session-sequence-gap",
+                "session_id": session_id,
+                "traffic_seqs": seqs,
+            })
 
     violations.sort(key=lambda item: (item.get("kind", ""), str(item.get("traffic_seq"))))
     if not sessions or session_problems:

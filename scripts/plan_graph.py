@@ -25,7 +25,7 @@ def step_index(plan_or_steps: Mapping[str, Any] | Sequence[Mapping[str, Any]]) -
     result: Dict[int, Mapping[str, Any]] = {}
     for step in _steps(plan_or_steps):
         sid = step.get("id")
-        if not isinstance(sid, int) or sid < 1:
+        if isinstance(sid, bool) or not isinstance(sid, int) or sid < 1:
             raise PlanGraphError("step id must be a positive integer")
         if sid in result:
             raise PlanGraphError("duplicate step id %s" % sid)
@@ -62,7 +62,7 @@ def effective_dependencies(
         raw = step.get("depends_on", [])
         if not isinstance(raw, list):
             raise PlanGraphError("step %s depends_on must be a list" % sid)
-        if any(not isinstance(dep, int) or dep < 1 for dep in raw):
+        if any(isinstance(dep, bool) or not isinstance(dep, int) or dep < 1 for dep in raw):
             raise PlanGraphError("step %s depends_on must contain positive integer ids" % sid)
         if len(raw) != len(set(raw)):
             raise PlanGraphError("step %s has duplicate dependencies" % sid)
@@ -155,7 +155,7 @@ def required_outputs(step: Mapping[str, Any]) -> List[Dict[str, Any]]:
             raise PlanGraphError("step %s required output must be an object" % sid)
         source = item.get("step")
         name = item.get("name")
-        if not isinstance(source, int) or source < 1:
+        if isinstance(source, bool) or not isinstance(source, int) or source < 1:
             raise PlanGraphError("step %s required output source must be a positive step id" % sid)
         if not isinstance(name, str) or not name.strip():
             raise PlanGraphError("step %s required output name must be non-empty" % sid)

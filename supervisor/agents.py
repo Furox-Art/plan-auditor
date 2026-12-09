@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -64,24 +66,47 @@ class Agent:
 
     @classmethod
     def from_dict(cls, data: Dict) -> "Agent":
+        retries_raw = data.get("retries", {})
+        if not isinstance(retries_raw, dict):
+            raise ValueError("retries must be an object")
         retries: Dict[int, int] = {}
-        for key, value in dict(data.get("retries", {})).items():
-            try:
-                retries[int(key)] = int(value)
-            except (TypeError, ValueError):
-                # Malformed retry counters are dropped rather than rejecting the record.
-                pass
+        for key, value in retries_raw.items():
+            if isinstance(key, bool) or isinstance(value, bool):
+                raise ValueError("retry counters must be integers")
+            if isinstance(key, int):
+                key_int = key
+            elif isinstance(key, str) and re.fullmatch(r"-?\d+", key.strip()):
+                key_int = int(key)
+            else:
+                raise ValueError(f"invalid retry counter key {key!r}")
+            if not isinstance(value, int):
+                raise ValueError(f"invalid retry counter value {value!r}")
+            retries[key_int] = value
+        pid_raw = data.get("pid")
+        if pid_raw is not None and (isinstance(pid_raw, bool) or not isinstance(pid_raw, int)):
+            raise ValueError(f"invalid pid {pid_raw!r}")
+        owned_raw = data.get("owned_files", []) or []
+        if isinstance(owned_raw, (str, bytes)) or not isinstance(owned_raw, (list, tuple, set)):
+            raise ValueError("owned_files must be a list of strings")
+        if any(not isinstance(item, str) for item in owned_raw):
+            raise ValueError("owned_files must be a list of strings")
+        heartbeat_raw = data.get("last_heartbeat", 0.0) or 0.0
+        if isinstance(heartbeat_raw, bool) or not isinstance(heartbeat_raw, (int, float)):
+            raise ValueError(f"invalid last_heartbeat {heartbeat_raw!r}")
+        heartbeat = float(heartbeat_raw)
+        if not math.isfinite(heartbeat):
+            raise ValueError("last_heartbeat must be finite")
         return cls(
             agent_id=str(data.get("agent_id", "")),
             task_id=str(data.get("task_id", "")),
             plan_id=str(data.get("plan_id", "")),
-            pid=data.get("pid") if isinstance(data.get("pid"), int) else None,
+            pid=pid_raw,
             workspace_root=str(data.get("workspace_root", ".")),
-            owned_files=set(data.get("owned_files", []) or []),
+            owned_files=set(owned_raw),
             current_action=str(data.get("current_action", "")),
             retries=retries,
             state=str(data.get("state", "active")),
-            last_heartbeat=float(data.get("last_heartbeat", 0.0) or 0.0),
+            last_heartbeat=heartbeat,
         )
 
 
@@ -194,17 +219,21 @@ class MultiAgentRegistry:
         os.replace(tmp, self.head_path)
 
     @staticmethod
-    def _apply_record(agents: Dict[str, Agent], rec: Dict) -> None:
+    def _apply_record(agents: Dict[str, Agent], rec: Dict) -> bool:
         raw = rec.get("agent", {})
         if not isinstance(raw, dict):
-            return
-        agent = Agent.from_dict(raw)
+            return False
+        try:
+            agent = Agent.from_dict(raw)
+        except (TypeError, ValueError, AttributeError):
+            return False
         if not agent.agent_id:
-            return
+            return True
         if rec.get("event") == "leave":
             agents.pop(agent.agent_id, None)
         else:
             agents[agent.agent_id] = agent
+        return True
 
     def _verify_registry_auth(self) -> Tuple[bool, str]:
         try:
@@ -309,6 +338,7 @@ class MultiAgentRegistry:
                 is_v2 = (
                     envelope.get("format_version") == REGISTRY_FORMAT_VERSION
                     and isinstance(envelope.get("seq"), int)
+                    and not isinstance(envelope.get("seq"), bool)
                     and isinstance(envelope.get("prev"), str)
                 )
                 if is_v2:
@@ -341,7 +371,9 @@ class MultiAgentRegistry:
                         tampered = True
                         problem = problem or "legacy line %s hash mismatch" % line_no
 
-                self._apply_record(agents, rec)
+                if not self._apply_record(agents, rec):
+                    tampered = True
+                    problem = problem or "line %s record is malformed" % line_no
 
             head = self._read_head()
             if saw_v2:

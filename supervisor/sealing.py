@@ -323,11 +323,15 @@ def _workspace_from_seal(path: Path) -> Path:
 
 
 def _parse_seal_data(data: Dict[str, Any]) -> Seal:
-    try:
-        criteria_count = int(data.get("criteria_count", 0))
-        format_version = int(data.get("format_version", 1))
-    except (TypeError, ValueError) as exc:
-        raise SealIntegrityError(f"invalid seal numeric metadata: {exc}") from exc
+    criteria_count = data.get("criteria_count", 0)
+    format_version = data.get("format_version", 1)
+    if (
+        isinstance(criteria_count, bool) or not isinstance(criteria_count, int)
+        or isinstance(format_version, bool) or not isinstance(format_version, int)
+    ):
+        raise SealIntegrityError(
+            "invalid seal numeric metadata: criteria_count and format_version "
+            "must be integers")
     return Seal(
         plan_id=data.get("plan_id", ""),
         sealed_at=data.get("sealed_at", ""),

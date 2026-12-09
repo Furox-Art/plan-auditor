@@ -222,10 +222,10 @@ def _compile_policy(spec: Dict[str, Any]) -> Optional[PolicyRule]:
     field = str(spec.get("field") or "").strip()
     if not rule_id or not kind or not field:
         return None
-    try:
-        level = int(spec.get("level", 3))
-    except (TypeError, ValueError):
+    raw_level = spec.get("level", 3)
+    if isinstance(raw_level, bool) or not isinstance(raw_level, int):
         return None
+    level = raw_level
     if level < 0 or level > 5:
         return None
     detail = str(spec.get("detail") or rule_id)
@@ -276,6 +276,27 @@ def _parse_scalar(raw: str) -> Any:
             return raw.strip('"\'')
 
 
+def _strip_toml_comment(value: str) -> str:
+    """Remove a trailing ``#`` comment that sits outside any quoted string."""
+    in_single = False
+    in_double = False
+    escaped = False
+    for index, char in enumerate(value):
+        if escaped:
+            escaped = False
+            continue
+        if char == "\\" and in_double:
+            escaped = True
+            continue
+        if char == '"' and not in_single:
+            in_double = not in_double
+        elif char == "'" and not in_double:
+            in_single = not in_single
+        elif char == "#" and not in_single and not in_double:
+            return value[:index]
+    return value
+
+
 def _parse_simple_toml_rules(text: str) -> tuple[List[Dict[str, Any]], List[str]]:
     result: List[Dict[str, Any]] = []
     errors: List[str] = []
@@ -299,7 +320,7 @@ def _parse_simple_toml_rules(text: str) -> tuple[List[Dict[str, Any]], List[str]
         if not key:
             errors.append(f"line {line_no}: empty key")
             continue
-        current[key] = _parse_scalar(value.split("#", 1)[0].strip())
+        current[key] = _parse_scalar(_strip_toml_comment(value).strip())
     return result, errors
 
 
