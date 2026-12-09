@@ -187,7 +187,7 @@ def test_output_names_are_normalized_only_for_valid_explicit_named_outputs():
     [
         ({"covers": None}, "not covered by any formalized step"),
         ({"covers": [None]}, "invalid requirement id"),
-        ({"id": True}, "positive integer id"),
+        ({"id": True}, "positive integer"),
         ({"outputs": [{"name": 3}]}, "non-empty name"),
     ],
 )

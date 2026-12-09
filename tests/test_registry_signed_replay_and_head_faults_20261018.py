@@ -18,16 +18,16 @@ def _registered(tmp_path):
     return r
 
 
-def test_agent_retry_decode_discards_unparseable_keys_without_invented_retry_count():
-    got = agents.Agent.from_dict(
-        {
-            "agent_id": "a",
-            "task_id": "t",
-            "plan_id": "p",
-            "retries": {"1": "2", "bad": "missing", "2": None},
-        }
-    )
-    assert got.retries == {1: 2}
+def test_agent_retry_decode_rejects_unparseable_keys():
+    with pytest.raises(ValueError, match="retry"):
+        agents.Agent.from_dict(
+            {
+                "agent_id": "a",
+                "task_id": "t",
+                "plan_id": "p",
+                "retries": {"1": "2", "bad": "missing", "2": None},
+            }
+        )
 
 
 def test_registry_record_ingest_discards_nonobject_agent_and_empty_identity():

@@ -20,10 +20,8 @@ def test_agent_json_roundtrip_handles_numeric_retries_and_rejects_invalid_counte
     payload = before.to_dict()
     assert payload["owned_files"] == ["a.py", "b.py"]
     payload["retries"]["bad"] = "invalid"
-    after = agents.Agent.from_dict(payload)
-    assert after.retries == {3: 1, 9: 2}
-    assert after.owned_files == {"a.py", "b.py"}
-    assert after.agent_id == "a"
+    with pytest.raises(ValueError, match="retry"):
+        agents.Agent.from_dict(payload)
 
 
 @pytest.mark.parametrize(

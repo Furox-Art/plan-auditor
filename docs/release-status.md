@@ -107,7 +107,7 @@ A manual dispatch may still explicitly set `use_token_fallback=true` to publish 
 ## Signed GitHub Release archive
 
 `sign-release.yml` attaches a cosign-signed source archive (`.sigstore`
-bundle) to each GitHub Release after publishing.
+bundle) to each GitHub Release after the PyPI and npm publishes succeed.
 
 ## What the artifacts contain
 
