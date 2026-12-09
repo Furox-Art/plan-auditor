@@ -33,7 +33,7 @@ provenance through the trusted publisher.
 `2.4.0` and `2.4.1` were defective and cannot be withdrawn, because npm versions
 are immutable; see the README's release-status section for what each one shipped.
 
-A `2.4.2` wheel ships the Python packages `supervisor` and `scripts`, and
+A current (`2.6.6`) wheel ships the Python packages `supervisor` and `scripts`, and
 additionally ships the Agent Skill assets (`SKILL.md`, `references/`, `hooks/`
 and the Node launcher) namespaced under `plan_auditor_skill/`; `scripts/` stays
 a top-level Python package. It does

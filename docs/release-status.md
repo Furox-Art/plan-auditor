@@ -104,6 +104,11 @@ current limitation.
 A manual dispatch may still explicitly set `use_token_fallback=true` to publish with
 `NPM_TOKEN` instead, which cannot produce provenance.
 
+## Signed GitHub Release archive
+
+`sign-release.yml` attaches a cosign-signed source archive (`.sigstore`
+bundle) to each GitHub Release after publishing.
+
 ## What the artifacts contain
 
 `docs/` and `examples/` are in the repository and the sdist, but not in the wheel.

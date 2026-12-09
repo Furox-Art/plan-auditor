@@ -16,7 +16,7 @@ requirement while nothing enforced it.
 Verified with:
 
 ```bash
-gh api repos/Furox-Art/plan-auditor/rulesets/24360871
+gh api repos/Furox-Art/plan-auditor/rulesets/28797468
 ```
 
 - **Require a pull request before merging** (`pull_request`, **0 approving
@@ -30,7 +30,7 @@ gh api repos/Furox-Art/plan-auditor/rulesets/24360871
   empty. The live ruleset contains a single entry,
   `{"actor_type": "RepositoryRole", "actor_id": 5, "bypass_mode": "always"}`, so
   a repository-role actor can bypass every rule above, including the required
-  status checks. The API confirms the effect: `GET .../rulesets/24360871` returns
+  status checks. The API confirms the effect: `GET .../rulesets/28797468` returns
   `"current_user_can_bypass": "always"` for the repository administrator.
 
   This means the ruleset is a *default-deny* control for everyone except the
@@ -115,6 +115,6 @@ If a new permanent workflow is added, add its check name to the ruleset or
 merges will not be blocked by it:
 
 ```bash
-gh api -X PUT repos/Furox-Art/plan-auditor/rulesets/24360871 \
+gh api -X PUT repos/Furox-Art/plan-auditor/rulesets/28797468 \
   --input ruleset.json
 ```

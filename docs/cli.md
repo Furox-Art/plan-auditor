@@ -7,7 +7,7 @@ on this site is not in the parser surface.
 ```console
 $ plan-auditor --help
 usage: plan-auditor [-h]
-                    {supervisor,task,plan,evidence,integrity,request,agents,audit,doctor,run,validate}
+                    {supervisor,task,plan,evidence,integrity,request,agents,audit,traffic,doctor,run,validate}
                     ...
 
 Plan Auditor - independent AI agent verification supervisor.
@@ -62,6 +62,7 @@ python scripts/audit_check.py audit .
 | `plan-auditor supervisor start [dir]` | Start the background supervisor daemon | `0` started |
 | `plan-auditor supervisor stop [dir]` | Stop the daemon | `0` stopped |
 | `plan-auditor supervisor status [dir]` | Report daemon state and assessment | `0` running, `1` not running |
+| `plan-auditor traffic [dir] --start\|--stop\|--status\|--report\|--verify\|--install-ca\|--remove-ca [--plan NAME] [--port N] [--timeout S]` | Local outbound HTTPS traffic evidence watch | `0` ok, `1` failed, `2` blocked/refused |
 
 Extra commands from the same distribution:
 
@@ -76,14 +77,16 @@ Extra commands from the same distribution:
 
 ```bash
 plan-auditor request init . --file request-source.json
+plan-auditor-formalize compile .
 plan-auditor plan verify .
 plan-auditor run . 1
 plan-auditor audit .
 ```
 
 - `request init` is host-owned. Run it once, before the agent starts.
-- `plan verify` seals the contract. Seal **before** formalizing — the auto-formalizer
-  refuses to mutate a sealed plan.
+- `plan-auditor-formalize compile` grounds the structured plan into a STRIPS
+  contract **before** sealing; the auto-formalizer refuses to mutate a sealed
+  plan, so formalize first. `plan verify` then seals the formalized contract.
 - `run` executes a step's real checks.
 - `audit` is the completion gate. `0` is the only acceptable answer.
 
@@ -169,8 +172,9 @@ There are two Node entry points and both mirror the verifier's code:
 | `bin/plan-auditor.js` | `npx plan-auditor`, `npm install -g`, the `bin` field in `package.json` |
 | `index.js` | `require('plan-auditor')`, the `main` field, or running it directly |
 
-Both exit `0` on a proven workspace, the child's `1` for a failed step and `2` for
-a blocked audit, and `1` if Python cannot be started at all. A failing gate can
+Both exit `0` on a proven workspace, the child's `1` for a failed step, `2` for
+a blocked audit and `3` for an undetermined (`UNKNOWN`) assessment, and `1`
+if Python cannot be started at all. A failing gate can
 never look like a success through either launcher.
 
 ```bash

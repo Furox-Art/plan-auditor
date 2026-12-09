@@ -47,11 +47,12 @@ below use `2.6.6`, the latest on both registries; `docs/release-status.md` keeps
   `/<filename>/provenance`. `https://pypi.org/integrity/plan-auditor/2.6.6/` is not an
   endpoint and returns `404` — that 404 means "no such URL", not "no attestation".
 
-- **npm — attested from `2.6.3`.** The trusted publisher is registered, and the
+- **npm — attested for 2.6.3, 2.6.5 and 2.6.6.** The trusted publisher is registered, and the
   attestations endpoint serves both the npm publish attestation and a SLSA provenance
-  bundle for `2.6.6`. `2.6.2` and every earlier npm release were published in token
-  mode, and a registry token cannot mint an attestation; their `404` is history and
-  cannot be backfilled. For those versions, verify by digest and treat that as
+  bundle for those versions. `2.6.4` was published without attestation on both
+  registries (its endpoint returns `404` on npm and PyPI alike) and cannot be
+  backfilled; `2.6.2` and every earlier npm release were published in token
+  mode, and a registry token cannot mint an attestation; their `404` is history. For those versions, verify by digest and treat that as
   integrity only:
 
   ```bash

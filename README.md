@@ -54,6 +54,7 @@ There is no LLM in the verification path, and no network call.
 ```bash
 pipx install plan-auditor          # isolated CLI, recommended
 pip install plan-auditor           # into the current environment / virtualenv
+npm install -g plan-auditor        # Node launcher (needs Python on PATH)
 ```
 
 Python 3.11 or newer, no third-party runtime dependencies. The npm package is a thin Node
@@ -62,6 +63,10 @@ examples call the interpreter `python`; on a system that only ships `python3`, u
 virtualenv that provides `python`.
 In CI, add `- uses: Furox-Art/plan-auditor@main` with `path: .` — see
 [integrations](https://github.com/Furox-Art/plan-auditor/blob/main/docs/integrations.md).
+The action runs the audit unauthenticated unless the workspace already has
+integrity material; for authenticated evidence, initialize integrity first
+(`plan-auditor integrity init .` with your key configured) and let the action
+audit the sealed, authenticated state.
 
 **Release status:** `2.6.6` is the current release on both PyPI and npm. PyPI artifacts
 are attested under PEP 740 and npm tarballs are attested with Sigstore SLSA provenance
@@ -258,8 +263,9 @@ The docs workflow (`.github/workflows/docs.yml`) builds it with
   as the secrecy of the key.
 - It verifies that *declared, checkable* requirements were met. Domain meaning that
   cannot be a deterministic check is reviewed by a human, not guessed.
-- The npm package needs Python on `PATH`. Since `2.6.6`, npm tarballs carry a
-  Sigstore SLSA provenance attestation published through the trusted publisher.
+- The npm package needs Python on `PATH`. npm tarballs carry a
+  Sigstore SLSA provenance attestation for 2.6.3, 2.6.5 and 2.6.6; 2.6.4 was
+  published without attestation on both registries and cannot be backfilled.
   Its `dist.signatures` block is still **not** provenance; npm signs it as a
   registry transport signature, so verify the tarball against `dist.integrity`.
   PyPI carries a PEP 740 provenance attestation.
@@ -277,7 +283,9 @@ secrets. `npm-publish.yml` publishes to npm the same way with `--provenance`; on
 explicit `use_token_fallback` dispatch swaps in the `NPM_TOKEN` secret, and that path
 cannot produce provenance. Every job is gated on `github.ref == 'refs/heads/main'`, and
 `.github/scripts/check_version_lockstep.py` requires one version across every source
-before anything is uploaded. Preflight gates and per-registry publish rules:
+before anything is uploaded. After a successful publish,
+`sign-release.yml` attaches a cosign-signed source archive (`.sigstore`
+bundle) to the GitHub Release. Preflight gates and per-registry publish rules:
 [release status](https://github.com/Furox-Art/plan-auditor/blob/main/docs/release-status.md#how-a-release-happens).
 
 ## Related projects

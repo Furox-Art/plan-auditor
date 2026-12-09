@@ -23,7 +23,7 @@ pip install plan-auditor
 Python 3.11 or newer. No third-party runtime dependencies.
 
 The commands and transcripts on this page were written against a checkout of
-`main` and re-checked against the published `2.4.2` release. See the
+`main` and re-checked against the published `2.6.6` release. See the
 release-status section of the README for what each published version contains.
 
 The examples invoke the interpreter as `python`. On a system that only provides
@@ -139,6 +139,11 @@ plan-auditor plan verify .
 plan-auditor run . 1
 plan-auditor audit .
 ```
+
+The transcript below is the unauthenticated flow (`"authenticated": false`).
+With external-key HMAC integrity, run `plan-auditor integrity init .` (with
+your key configured) before `plan-auditor audit .`; see the sequence in
+[the CLI reference](cli.md#the-sequence-that-matters).
 
 Real output:
 
@@ -386,7 +391,8 @@ path such as `.` resolved against the package instead of the directory you ran
 the command from. The output looks authoritative and refers to a tree you did not
 ask about.
 
-`2.4.2` is fixed and is the release to use. If you are pinned to an older build,
+`2.4.2` fixed that and was the release to use at the time; the current
+release is `2.6.6`. If you are pinned to an older build,
 pass an absolute path or use the console script instead:
 
 ```bash

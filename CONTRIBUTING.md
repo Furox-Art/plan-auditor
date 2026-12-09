@@ -87,7 +87,7 @@ admin push to `main` can still skip these gates. The required checks are listed 
 |---|---|
 | `audit` | The suite, the schema check, the coverage floor, the real CLI smoke or the self-audit gate regresses. |
 | `supervisor-runtime` | The background supervisor does not reach `running` with a `PASS` assessment, or does not stop cleanly. |
-| `python-compat` | Any supported Python version breaks the suite or the example. |
+| `windows-unit-tests` | The Windows unit-test job (Python 3.11–3.13) fails. |
 | `ruff`, `mypy` | A lint or strict type error count rises above the recorded baseline in `.github/baselines/`. Nothing is suppressed: no rule disabled, no `ignore_errors`, no file excluded, and the baseline writer refuses to record a higher count, so new debt cannot be laundered in. |
 | `version-lockstep` | `pyproject.toml`, `package.json`, `SKILL.md` and `CITATION.cff` disagree on the version. |
 | `build (wheel + sdist)` | The distributions fail to build, fail `twine check --strict`, or do not contain the assets the README and docs promise. `.github/scripts/check_dist_assets.py` asserts the wheel carries the Agent Skill assets under `plan_auditor_skill/`. |
@@ -95,6 +95,9 @@ admin push to `main` can still skip these gates. The required checks are listed 
 | `npm-launcher` | A launcher contract or tarball check fails. |
 | `workflow-syntax` | A workflow file is not valid: a job without `runs-on` or `permissions`, a step that is not a mapping, a `steps` that is not a list, a step-level `if` referencing the unavailable `secrets` context, or an action not pinned to a full 40-character SHA. |
 | `wheel-cli-smoke` | The wheel, installed into a clean venv on Linux, Windows or macOS, does not drive the real CLI. |
+
+`python-compat` is deliberately not a required check; see
+`.github/branch-protection-required.md`.
 
 ### The coverage floor
 
@@ -242,6 +245,7 @@ order are in
 | `0` | Proven. Only `audit` treats this as "complete". |
 | `1` | Failed: a step's check did not pass, or a gate requirement was not met. |
 | `2` | Blocked or refused: the attempt budget is exhausted, the seal is violated, or a prerequisite step did not hold. |
+| `3` | `UNKNOWN`: the assessment could not be determined, so completion is withheld. |
 
 The npm launcher mirrors these rather than defaulting to `0`, and fails closed
 with a non-zero code if Python cannot be started at all.
@@ -274,9 +278,10 @@ with a non-zero code if Python cannot be started at all.
 
 ### Building the site locally
 
-There is no published documentation site; `mkdocs.yml` is configured and CI runs
-`mkdocs build --strict` as a required check, but publishing needs a GitHub Pages
-workflow that does not exist yet. Read the Markdown on GitHub, or build it:
+There is a published documentation site at
+<https://furox-art.github.io/plan-auditor/>; `.github/workflows/docs.yml`
+builds it with MkDocs (`mkdocs build --strict` in CI) and deploys it to
+GitHub Pages. Read the Markdown on GitHub, or build it locally:
 
 ```bash
 python -m pip install mkdocs-material
@@ -288,16 +293,21 @@ want your local strict build to match the required check exactly.
 
 ## Releasing
 
-`main` is protected with no bypass actors, so a release cannot be pushed straight
-to `main` without the gates. The published `2.4.1` artifacts were built from
+`main` is protected by the ruleset above, whose single bypass actor is the
+repository admin role, so a release must pass the gates unless that actor is
+deliberately used. The published `2.4.1` artifacts were built from
 different commits, which is the mistake this section exists to prevent; the
 record is in the "The two published `2.4.1` builds" section of
 [CHANGELOG.md](https://github.com/Furox-Art/plan-auditor/blob/main/CHANGELOG.md).
 
-1. Bump the version in **all five** places: `pyproject.toml`, `package.json`,
-   the `metadata.version` in `SKILL.md`, `version` in `CITATION.cff`, and
-   `__version__` in `supervisor/__init__.py`. The
-   `version-lockstep` check fails if they disagree.
+1. Bump the version everywhere it is declared: `pyproject.toml`, `package.json`,
+   the `metadata.version` in `SKILL.md`, `version` and `date-released` in
+   `CITATION.cff`, `__version__` in `supervisor/__init__.py`, `version` and
+   `datePublished` in `codemeta.json`, `.github/pypi-release-trigger`, the
+   pins in `docs/check_attestation_claims.py`, the current-version statements
+   in `README.md`, `SECURITY.md`, `docs/index.md` and
+   `docs/release-status.md`, and add the `CHANGELOG.md` entry. The
+   `version-lockstep` check fails if the core declarations disagree.
 2. Build and verify both distributions locally:
 
    ```bash
