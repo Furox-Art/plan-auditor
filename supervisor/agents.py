@@ -93,7 +93,10 @@ class Agent:
         heartbeat_raw = data.get("last_heartbeat", 0.0) or 0.0
         if isinstance(heartbeat_raw, bool) or not isinstance(heartbeat_raw, (int, float)):
             raise ValueError(f"invalid last_heartbeat {heartbeat_raw!r}")
-        heartbeat = float(heartbeat_raw)
+        try:
+            heartbeat = float(heartbeat_raw)
+        except OverflowError:
+            raise ValueError(f"invalid last_heartbeat {heartbeat_raw!r}") from None
         if not math.isfinite(heartbeat):
             raise ValueError("last_heartbeat must be finite")
         return cls(
@@ -128,6 +131,7 @@ def _canonical(value: Dict) -> str:
         sort_keys=True,
         ensure_ascii=False,
         separators=(",", ":"),
+        allow_nan=False,
     )
 
 
@@ -196,7 +200,7 @@ class MultiAgentRegistry:
             return None
         try:
             value = json.loads(self.head_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError, UnicodeError, RecursionError):
             return {"invalid": True}
         return value if isinstance(value, dict) else {"invalid": True}
 
@@ -321,7 +325,7 @@ class MultiAgentRegistry:
                     continue
                 try:
                     envelope = json.loads(line)
-                except json.JSONDecodeError:
+                except (ValueError, RecursionError):
                     tampered = True
                     problem = problem or "line %s is not JSON" % line_no
                     continue
@@ -354,7 +358,12 @@ class MultiAgentRegistry:
                     if envelope.get("prev") != tail:
                         tampered = True
                         problem = problem or "line %s prev hash mismatch" % line_no
-                    expected_hash = _registry_hash(current_seq, envelope.get("prev"), rec)
+                    try:
+                        expected_hash = _registry_hash(current_seq, envelope.get("prev"), rec)
+                    except (ValueError, RecursionError):
+                        tampered = True
+                        problem = problem or f"line {line_no} hash uncomputable"
+                        continue
                     if actual_hash != expected_hash:
                         tampered = True
                         problem = problem or "line %s hash mismatch" % line_no
@@ -366,7 +375,12 @@ class MultiAgentRegistry:
                         problem = problem or "mixed v2/legacy registry format"
                     saw_legacy = True
                     legacy = True
-                    expected_hash = _legacy_hash(rec)
+                    try:
+                        expected_hash = _legacy_hash(rec)
+                    except (ValueError, RecursionError):
+                        tampered = True
+                        problem = problem or f"legacy line {line_no} hash uncomputable"
+                        continue
                     if envelope.get("hash") != expected_hash:
                         tampered = True
                         problem = problem or "legacy line %s hash mismatch" % line_no

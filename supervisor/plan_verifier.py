@@ -50,7 +50,7 @@ class PlanAnalysis:
     def weakest_verification(self) -> Optional[str]:
         for step in self.step_analyses:
             if not step.has_behavioral_verification:
-                return "step %d lacks behavioral verification" % step.step_id
+                return "step %s lacks behavioral verification" % step.step_id
         return None
 
 
@@ -58,17 +58,19 @@ _WEAK_VERIFY = {"file_exists", "regex"}
 
 
 def _check_step(step: Dict, index: int, dependencies: List[int]) -> StepAnalysis:
-    verify = step.get("verify", [])
+    raw_verify = step.get("verify", [])
+    verify = raw_verify if isinstance(raw_verify, list) else []
     types = {check.get("type") for check in verify if isinstance(check, dict)}
     has_behavioral = bool(types - _WEAK_VERIFY)
     risks: List[str] = []
     suggestions: List[str] = []
+    sid = step.get("id", index)
 
     if not has_behavioral:
-        risks.append("step %d uses only weak checks (file_exists/regex)" % step.get("id", index))
+        risks.append("step %s uses only weak checks (file_exists/regex)" % sid)
         suggestions.append("add a behavioral check (run/pytest/exec) that exercises real behavior")
     if not verify:
-        risks.append("step %d has no verification" % step.get("id", index))
+        risks.append("step %s has no verification" % sid)
 
     try:
         outputs = sorted(output_index(step))

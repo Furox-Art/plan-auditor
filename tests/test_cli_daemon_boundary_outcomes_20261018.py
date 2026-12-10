@@ -54,6 +54,7 @@ def test_spawn_removes_stale_markers_and_never_invokes_shell(monkeypatch, tmp_pa
     assert stop.exists() is False
     assert recorded["args"] == [
         cli.sys.executable,
+        "-P",
         "-m",
         "supervisor.daemon",
         "--workspace",

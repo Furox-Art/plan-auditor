@@ -36,11 +36,11 @@ implementing agent's claims carry no weight — only sealed command output does.
   `plan-auditor integrity init .` before the audit you intend to claim. Records
   written without a key carry `"auth": {"alg": "none"}` and never pass the
   completion gate.
-- The plan's verification contract is **sealed** on approval and can only be
-  strengthened afterwards, never weakened.
+- The plan's verification contract is **sealed** on approval and can only be strengthened afterwards, never weakened.
 - A failed check fails closed: `audit` exits non-zero until every check really passes.
 
-There is no LLM in the verification path, and no network call.
+There is no LLM in the verification path, and no network call — except the opt-in
+traffic watch (loopback HTTPS proxy, off unless started; see SECURITY.md).
 
 ## Who it is for
 
@@ -57,20 +57,14 @@ pip install plan-auditor           # into the current environment / virtualenv
 npm install -g plan-auditor        # Node launcher (needs Python on PATH)
 ```
 
-Python 3.11 or newer, no third-party runtime dependencies. The npm package is a thin Node
-launcher for the same CLI; it needs Node.js 22.14 or newer and Python on `PATH`. The
-examples call the interpreter `python`; on a system that only ships `python3`, use a
-virtualenv that provides `python`.
-In CI, add `- uses: Furox-Art/plan-auditor@main` with `path: .` — see
-[integrations](https://github.com/Furox-Art/plan-auditor/blob/main/docs/integrations.md).
-The action runs the audit unauthenticated unless the workspace already has
-integrity material; for authenticated evidence, initialize integrity first
-(`plan-auditor integrity init .` with your key configured) and let the action
-audit the sealed, authenticated state.
-
-**Release status:** `2.6.6` is the current release on both PyPI and npm. PyPI artifacts
-are attested under PEP 740 and npm tarballs are attested with Sigstore SLSA provenance
-through the trusted publisher. Per-channel measurements are in
+Python 3.11+; no third-party runtime dependencies. The npm package is a thin Node
+launcher (needs Node.js 22.14+ and Python on `PATH`); examples call it `python` — use a
+virtualenv providing `python` where only `python3` ships. In CI, add
+`- uses: Furox-Art/plan-auditor@main` with `path: .` (see
+[integrations](https://github.com/Furox-Art/plan-auditor/blob/main/docs/integrations.md));
+initialize integrity first for authenticated evidence.
+**Release status:** `2.6.6` on PyPI (PEP 740 attested) and npm (Sigstore SLSA provenance);
+per-channel measurements in
 [docs/release-status.md](https://github.com/Furox-Art/plan-auditor/blob/main/docs/release-status.md).
 
 ## Quick start (verified, 5 minutes)
@@ -263,11 +257,10 @@ The docs workflow (`.github/workflows/docs.yml`) builds it with
   as the secrecy of the key.
 - It verifies that *declared, checkable* requirements were met. Domain meaning that
   cannot be a deterministic check is reviewed by a human, not guessed.
-- The npm package needs Python on `PATH`. npm tarballs carry a
-  Sigstore SLSA provenance attestation for 2.6.3, 2.6.5 and 2.6.6; 2.6.4 was
-  published without attestation on both registries and cannot be backfilled.
-  Its `dist.signatures` block is still **not** provenance; npm signs it as a
-  registry transport signature, so verify the tarball against `dist.integrity`.
+- The npm package needs Python on `PATH`. npm tarballs carry a Sigstore SLSA
+  provenance attestation for 2.6.3, 2.6.5 and 2.6.6; 2.6.4 was published without
+  attestation on both registries and cannot be backfilled.
+  Its `dist.signatures` block is still **not** provenance (a registry transport signature); verify against `dist.integrity`.
   PyPI carries a PEP 740 provenance attestation.
 - No comparison against other tools has been measured, no telemetry is collected,
   and no download or usage figure is printed anywhere in this repository.
@@ -276,17 +269,14 @@ The docs workflow (`.github/workflows/docs.yml`) builds it with
 
 ## Releasing
 
-Both registries are released from `main` by one trigger: a `workflow_dispatch`, or a
-push that touches `.github/pypi-release-trigger`. `release.yml` publishes to PyPI over
-OIDC trusted publishing, which is its only path — no PyPI token exists in repository
-secrets. `npm-publish.yml` publishes to npm the same way with `--provenance`; only an
-explicit `use_token_fallback` dispatch swaps in the `NPM_TOKEN` secret, and that path
-cannot produce provenance. Every job is gated on `github.ref == 'refs/heads/main'`, and
-`.github/scripts/check_version_lockstep.py` requires one version across every source
-before anything is uploaded. After a successful publish,
-`sign-release.yml` attaches a cosign-signed source archive (`.sigstore`
-bundle) to the GitHub Release. Preflight gates and per-registry publish rules:
-[release status](https://github.com/Furox-Art/plan-auditor/blob/main/docs/release-status.md#how-a-release-happens).
+Both registries release from `main` via one trigger: `workflow_dispatch`, or a push
+touching `.github/pypi-release-trigger`. `release.yml` publishes to PyPI over OIDC
+trusted publishing only (no PyPI token in secrets); `npm-publish.yml` publishes to npm
+with `--provenance` (an explicit `use_token_fallback` dispatch swaps in `NPM_TOKEN`
+and cannot produce provenance). Jobs gate on `github.ref == 'refs/heads/main'`; the
+version-lockstep check requires one version across every source first. After publish,
+`sign-release.yml` attaches a cosign-signed source archive to the GitHub Release.
+Details: [release status](https://github.com/Furox-Art/plan-auditor/blob/main/docs/release-status.md#how-a-release-happens).
 
 ## Related projects
 

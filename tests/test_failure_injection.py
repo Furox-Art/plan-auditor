@@ -39,7 +39,8 @@ def test_cannot_swap_hard_for_weak():
     after = {"steps": [{"id": 1, "verify": [{"type": "file_exists", "path": "test_x.py"}]}]}
     r = check_monotonic(before, after)
     # count stays same but strength reduced; monotonic check flags coverage loss
-    assert any("reduced" in v or "weaken" in v.lower() for v in r.violations) or not r.ok
+    assert not r.ok
+    assert any("removed or modified" in v for v in r.violations)
 
 
 # 3. Agent removes a requirement.
@@ -262,13 +263,16 @@ def test_done_with_empty_verification_blocked():
 
 
 # 27. Archive integrity single file anchored.
+# A prev-less legacy record carries no verifiable chain, so it can never
+# anchor (hardened 2026-12-10: legacy archives previously passed anchored()
+# and let a forged hash-less archive satisfy the fresh-audit proof).
 def test_single_archive_anchored():
     with tempfile.TemporaryDirectory() as d:
         arch = os.path.join(d, "archive")
         os.makedirs(arch)
         with open(os.path.join(arch, "evidence-only.jsonl"), "w") as f:
             f.write(json.dumps({"hash": "h"}) + "\n")
-        assert verify_anchor_chain(arch)["anchored"] is True
+        assert verify_anchor_chain(arch)["anchored"] is False
 
 
 # 28. Event dedup collapses repeated identical spans.

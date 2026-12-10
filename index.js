@@ -28,7 +28,11 @@ function childEnv() {
 }
 
 function runPython(args) {
-  return spawn(pythonExecutable(), ['-m', 'supervisor.cli', ...args], {
+  // -P (safe path, Python 3.11+): the caller's cwd must not shadow the
+  // installed supervisor package — a hostile workspace containing its
+  // own supervisor/cli.py would otherwise execute as the agent user.
+  // The workspace path still resolves against cwd as passed in argv.
+  return spawn(pythonExecutable(), ['-P', '-m', 'supervisor.cli', ...args], {
     stdio: 'inherit',
     cwd: process.cwd(),
     env: childEnv(),

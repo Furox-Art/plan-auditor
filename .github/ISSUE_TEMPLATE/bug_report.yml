@@ -50,7 +50,7 @@ body:
     attributes:
       label: Version and registry
       description: Which artifact did you install, and from where?
-      placeholder: "pipx, 2.6.3 from PyPI"
+      placeholder: "pipx, 2.6.6 from PyPI"
     validations:
       required: true
 

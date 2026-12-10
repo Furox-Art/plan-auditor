@@ -30,7 +30,35 @@ _STREAM_CHUNK = 1024 * 1024
 
 
 def _canonical(obj: Dict) -> str:
-    return json.dumps(obj, sort_keys=True, ensure_ascii=False)
+    # allow_nan=False: NaN/Infinity tokens are not valid evidence values;
+    # the writer never emits them, so a record carrying one must not hash
+    # to a verifiable chain under permissive parsing.
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, allow_nan=False)
+
+
+def _strict_loads(line: str) -> Any:
+    """Parse one evidence line refusing duplicates and non-finite constants.
+
+    Plain ``json.loads`` accepts ``NaN``/``Infinity`` and silently keeps
+    the last duplicate key — both forgeable shapes the writer never
+    emits. Python's int digit limit (>4300 digits) and deep nesting raise
+    plain ``ValueError``/``RecursionError`` here; callers map those to
+    their typed refusals.
+    """
+
+    def _no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        obj: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"duplicate JSON key {key!r}")
+            obj[key] = value
+        return obj
+
+    def _reject_constant(value: str) -> Any:
+        raise ValueError(f"invalid JSON constant {value}")
+
+    return json.loads(line, object_pairs_hook=_no_duplicates,
+                      parse_constant=_reject_constant)
 
 
 def _hash_payload(rec: Dict) -> Dict:
@@ -67,14 +95,14 @@ def tail_hash(path: str) -> Optional[str]:
     last: Optional[str] = None
     try:
         for _line_no, line in _iter_nonempty_lines(path):
-            value = json.loads(line)
+            value = _strict_loads(line)
             if not isinstance(value, dict):
                 return None
             candidate = value.get("hash")
             if candidate is not None and not isinstance(candidate, str):
                 return None
             last = candidate
-    except (OSError, json.JSONDecodeError, UnicodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return None
     return last
 
@@ -109,9 +137,9 @@ def verify_jsonl_chain(
     try:
         for line_no, line in _iter_nonempty_lines(path):
             try:
-                rec = json.loads(line)
-            except json.JSONDecodeError:
-                return False, count, f"line {line_no} is not JSON"
+                rec = _strict_loads(line)
+            except (ValueError, RecursionError):
+                return False, count, f"line {line_no} is not strict JSON"
             if not isinstance(rec, dict):
                 return False, count, f"line {line_no} is not an object"
             count += 1
@@ -165,7 +193,10 @@ class ArchiveManifest:
     def anchored(self) -> bool:
         if self.auth_problem:
             return False
-        if any(item.get("chain_valid") is False for item in self.archives):
+        # Legacy (chain_valid=None: prev-less records) archives carry no
+        # verifiable chain at all; treating them as anchored let a forged
+        # hash-less archive satisfy the fresh-audit proof with no key.
+        if any(item.get("chain_valid") is not True for item in self.archives):
             return False
         for index, item in enumerate(self.archives):
             if index == 0:
@@ -183,14 +214,14 @@ def _read_stored_link(path: str) -> Optional[str]:
     last: Optional[str] = None
     try:
         for _line_no, line in _iter_nonempty_lines(path):
-            value = json.loads(line)
+            value = _strict_loads(line)
             if not isinstance(value, dict):
                 return None
             candidate = value.get("previous_archive_hash")
             if candidate is not None and not isinstance(candidate, str):
                 return None
             last = candidate
-    except (OSError, json.JSONDecodeError, UnicodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return None
     return last
 
@@ -198,9 +229,9 @@ def _read_stored_link(path: str) -> Optional[str]:
 def _first_prev(path: str) -> Optional[str]:
     try:
         for _line_no, line in _iter_nonempty_lines(path):
-            value = json.loads(line)
+            value = _strict_loads(line)
             return value.get("prev") if isinstance(value, dict) else None
-    except (OSError, json.JSONDecodeError, UnicodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return None
     return None
 
@@ -269,7 +300,7 @@ def verify_anchor_chain(archive_dir: str) -> Dict:
         "legacy_archives": manifest.legacy_count(),
         "integrity_ok": (
             not manifest.auth_problem
-            and all(item.get("chain_valid") is not False for item in manifest.archives)
+            and all(item.get("chain_valid") is True for item in manifest.archives)
         ),
         "auth_problem": manifest.auth_problem,
     }
@@ -279,7 +310,7 @@ def _first_break(manifest: ArchiveManifest) -> Optional[int]:
     if manifest.auth_problem:
         return 0
     for index, item in enumerate(manifest.archives):
-        if item.get("chain_valid") is False:
+        if item.get("chain_valid") is not True:
             return index
         if index == 0:
             continue
@@ -311,8 +342,8 @@ def _sign_jsonl(path: Path, key: KeyMaterial, initial_prev: str = "GENESIS") -> 
                 if not line.strip():
                     continue
                 try:
-                    rec = json.loads(line)
-                except json.JSONDecodeError as exc:
+                    rec = _strict_loads(line)
+                except (ValueError, RecursionError) as exc:
                     raise IntegrityKeyError(
                         f"cannot authenticate invalid evidence {path.name}: line {line_no} is not JSON"
                     ) from exc
@@ -370,8 +401,8 @@ def load_evidence_head(root: str | Path) -> dict[str, Any] | None:
     """
     path = Path(root).resolve() / ".plan-auditor" / EVIDENCE_HEAD
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        value = _strict_loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return None
     return value if isinstance(value, dict) else None
 
@@ -380,8 +411,8 @@ def verify_evidence_head(root: str | Path, key: KeyMaterial) -> Tuple[bool, str]
     root_path = Path(root).resolve()
     path = root_path / ".plan-auditor" / EVIDENCE_HEAD
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        value = _strict_loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return False, "evidence authenticated head missing or invalid"
     if not isinstance(value, dict):
         return False, "evidence authenticated head is not an object"

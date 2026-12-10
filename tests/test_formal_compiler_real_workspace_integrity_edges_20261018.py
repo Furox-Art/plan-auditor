@@ -63,7 +63,11 @@ def test_real_workspace_compilation_dry_run_makes_no_unapproved_file_changes(tmp
     assert len(reports) == 1
     assert reports[0].valid
     assert reports[0].changed
-    assert reports[0].contract_sha256
+    # Golden digest pin for the compiled contract of base(): a
+    # wrong-variable digest (e.g. contract_sha256({})) cannot pass.
+    assert reports[0].contract_sha256 == (
+        "9ebe9d6772904f6f787579cf7c0466d3522c12bae1cc223eaedf98946d029111"
+    )
     assert path.read_bytes() == original
 
 

@@ -131,6 +131,10 @@ include = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = "test_*.py"
+# An xfail must never silently mask a failure in a "zero skipped" suite:
+# strict mode turns unexpected passes into failures and keeps the CI
+# grep honest about the remaining (explicitly marked) xfails.
+xfail_strict = true
 
 [tool.coverage.run]
 branch = true

@@ -87,17 +87,17 @@ admin push to `main` can still skip these gates. The required checks are listed 
 |---|---|
 | `audit` | The suite, the schema check, the coverage floor, the real CLI smoke or the self-audit gate regresses. |
 | `supervisor-runtime` | The background supervisor does not reach `running` with a `PASS` assessment, or does not stop cleanly. |
-| `windows-unit-tests` | The Windows unit-test job (Python 3.11–3.13) fails. |
 | `ruff`, `mypy` | A lint or strict type error count rises above the recorded baseline in `.github/baselines/`. Nothing is suppressed: no rule disabled, no `ignore_errors`, no file excluded, and the baseline writer refuses to record a higher count, so new debt cannot be laundered in. |
-| `version-lockstep` | `pyproject.toml`, `package.json`, `SKILL.md` and `CITATION.cff` disagree on the version. |
+| `version-lockstep` | Any shipped version source disagrees: `pyproject.toml`, `package.json`, `SKILL.md`, `CITATION.cff`, `codemeta.json`, `.github/pypi-release-trigger`, the runtime `__version__`, or the newest CHANGELOG release. |
 | `build (wheel + sdist)` | The distributions fail to build, fail `twine check --strict`, or do not contain the assets the README and docs promise. `.github/scripts/check_dist_assets.py` asserts the wheel carries the Agent Skill assets under `plan_auditor_skill/`. |
 | `docs (mkdocs --strict)` | The documentation site stops building cleanly. |
 | `npm-launcher` | A launcher contract or tarball check fails. |
 | `workflow-syntax` | A workflow file is not valid: a job without `runs-on` or `permissions`, a step that is not a mapping, a `steps` that is not a list, a step-level `if` referencing the unavailable `secrets` context, or an action not pinned to a full 40-character SHA. |
 | `wheel-cli-smoke` | The wheel, installed into a clean venv on Linux, Windows or macOS, does not drive the real CLI. |
 
-`python-compat` is deliberately not a required check; see
-`.github/branch-protection-required.md`.
+`python-compat` and `windows-unit-tests` are deliberately not required
+checks (they still run on every push/pull request); see
+`.github/branch-protection-required.md` for the exact required list.
 
 ### The coverage floor
 
@@ -280,8 +280,9 @@ with a non-zero code if Python cannot be started at all.
 
 There is a published documentation site at
 <https://furox-art.github.io/plan-auditor/>; `.github/workflows/docs.yml`
-builds it with MkDocs (`mkdocs build --strict` in CI) and deploys it to
-GitHub Pages. Read the Markdown on GitHub, or build it locally:
+builds it with MkDocs (`mkdocs build` in CI) and deploys it to
+GitHub Pages; the strict, pinned build is the separate `docs (mkdocs --strict)`
+job in `.github/workflows/build.yml`. Read the Markdown on GitHub, or build it locally:
 
 ```bash
 python -m pip install mkdocs-material

@@ -28,7 +28,7 @@ def freeze_path(root: str | Path) -> Path:
 def _read_freeze(path: Path):
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return None
     return value if isinstance(value, dict) else None
 
@@ -38,7 +38,8 @@ def _remove_provably_stale(path: Path) -> None:
         return
     value = _read_freeze(path)
     pid = value.get("pid") if isinstance(value, dict) else None
-    if not isinstance(pid, int) or pid <= 0:
+    if type(pid) is not int or pid <= 0:
+        # type() excludes bool: True would otherwise read as pid 1.
         raise AuditSessionError("existing audit freeze is malformed; refusing to remove it")
     if pid_alive(pid):
         raise AuditSessionError(f"another final audit is active with pid {pid}")

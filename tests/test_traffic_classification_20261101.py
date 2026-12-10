@@ -144,7 +144,7 @@ class TestSecretDetection:
     def test_mask_secret(self):
         assert mask_secret("") == "***"
         assert mask_secret("short") == "***"
-        assert mask_secret("abcdefghijkl") == "abcd…ijkl"
+        assert mask_secret("abcdefghijkl") == "***"
 
     def test_each_pattern_is_detected_and_masked(self):
         body = (
@@ -172,12 +172,14 @@ class TestSecretDetection:
         assert private.location == "body"
         assert len(private.fingerprint) == 16
         bearer = next(hit for hit in result.secret_hits if hit.name == "bearer-token")
-        assert bearer.masked == "abcd…wxyz"
+        # Masking reveals no secret characters (first/last-char reveals
+        # plus a fingerprint were brute-forceable offline).
+        assert bearer.masked == "***"
 
     def test_short_secret_is_fully_masked(self):
         result = classify_request(request(body=b"ghp_abcdefghijklmnopqrst"))
         hit = next(hit for hit in result.secret_hits if hit.name == "github-token")
-        assert hit.masked.startswith("ghp_") and hit.masked.endswith("qrst")
+        assert hit.masked == "***"
 
     def test_sensitive_headers_are_scanned(self):
         result = classify_request(

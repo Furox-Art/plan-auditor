@@ -112,9 +112,9 @@ def _audit_freeze_active(registry: MultiAgentRegistry) -> bool:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
         pid = value.get("pid") if isinstance(value, dict) else None
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return True
-    if isinstance(pid, int) and pid > 0 and not _safe_pid_alive(pid):
+    if type(pid) is int and pid > 0 and not _safe_pid_alive(pid):
         try:
             path.unlink()
             return False

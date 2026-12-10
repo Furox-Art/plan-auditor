@@ -148,13 +148,14 @@ class MonotonicCheck:
 
 
 def _multiset_contains(before: List[Any], after: List[Any]) -> bool:
-    remaining = [_canonical(item) for item in after]
+    from collections import Counter
+
+    remaining = Counter(_canonical(item) for item in after)
     for item in before:
         encoded = _canonical(item)
-        try:
-            remaining.remove(encoded)
-        except ValueError:
+        if remaining[encoded] <= 0:
             return False
+        remaining[encoded] -= 1
     return True
 
 

@@ -118,7 +118,14 @@ def _root(value: str) -> Path:
 
 
 def _json(payload: Any) -> None:
-    print(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
+    try:
+        print(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
+    except RecursionError:
+        # Deep operator-supplied structures must not crash reporting.
+        print(json.dumps(
+            {"error": "output exceeds supported nesting depth"},
+            indent=2, ensure_ascii=False,
+        ))
 
 
 def _persist_supervisor_config(root: Path, profile: str, mode: str) -> None:
@@ -131,7 +138,7 @@ def _persist_supervisor_config(root: Path, profile: str, mode: str) -> None:
         raw = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(raw, dict):
             existing = raw
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         # A missing or corrupt profile file falls back to the defaults.
         pass
     existing["profile"] = profile
@@ -166,7 +173,7 @@ def _spawn_daemon(root: Path, profile: str, mode: str) -> subprocess.Popen[bytes
         kwargs["start_new_session"] = True
     try:
         process = subprocess.Popen([
-            sys.executable, "-m", "supervisor.daemon", "--workspace", str(root),
+            sys.executable, "-P", "-m", "supervisor.daemon", "--workspace", str(root),
             "--profile", profile, "--mode", mode,
         ], **kwargs)
     finally:
@@ -710,9 +717,13 @@ def _iter_plan_files(root: Path) -> list[Path]:
 def _task_summary(path: Path) -> dict[str, Any]:
     try:
         plan = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, UnicodeError, RecursionError) as exc:
         return {"file": str(path), "error": str(exc)}
-    steps = plan.get("steps", []) if isinstance(plan, dict) else []
+    if not isinstance(plan, dict):
+        return {"file": str(path), "error": "plan root must be an object"}
+    steps = plan.get("steps", [])
+    if not isinstance(steps, list):
+        steps = []
     statuses: dict[str, int] = {}
     for step in steps:
         status = str(step.get("status", "pending")) if isinstance(step, dict) else "invalid"
@@ -734,7 +745,7 @@ def cmd_task_inspect(args: argparse.Namespace) -> int:
             try:
                 _json(json.loads(path.read_text(encoding="utf-8")))
                 return ExitCode.VERIFICATION_PASSED
-            except (OSError, json.JSONDecodeError) as exc:
+            except (OSError, ValueError, UnicodeError, RecursionError) as exc:
                 print(f"ERROR: {exc}", file=sys.stderr)
                 return ExitCode.VERIFICATION_FAILED
     print(f"ERROR: task not found: {args.task_id}", file=sys.stderr)
@@ -785,7 +796,7 @@ def _core_script() -> Path | None:
 
 def _forward_core(argv: list[str]) -> int:
     core = _core_script()
-    command = [sys.executable, str(core), *argv] if core else [sys.executable, "-m", "scripts.audit_check", *argv]
+    command = [sys.executable, str(core), *argv] if core else [sys.executable, "-P", "-m", "scripts.audit_check", *argv]
     return subprocess.call(command)
 
 

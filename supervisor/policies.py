@@ -89,14 +89,24 @@ class PolicyEngine:
         return [result for result in self.evaluate(context) if result.triggered]
 
 
+def _plan_steps(state: dict[str, Any]) -> list[dict[str, Any]]:
+    steps = state.get("plan_steps", [])
+    if not isinstance(steps, list):
+        return []
+    return [step for step in steps if isinstance(step, dict)]
+
+
 def _has_pending(state: Dict) -> bool:
-    return any(step.get("status") != "verified" for step in state.get("plan_steps", []))
+    return any(step.get("status") != "verified" for step in _plan_steps(state))
 
 
 def _has_failed_test(state: Dict) -> bool:
-    for step in state.get("plan_steps", []):
-        for check in step.get("results", []):
-            if check.get("passed") is False:
+    for step in _plan_steps(state):
+        results = step.get("results", [])
+        if not isinstance(results, list):
+            continue
+        for check in results:
+            if isinstance(check, dict) and check.get("passed") is False:
                 return True
     return False
 
@@ -364,14 +374,14 @@ def load_policy_rules_from_dir(dirpath: str, errors: Optional[List[str]] = None)
             continue
         try:
             text = path.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, UnicodeError) as exc:
             if errors is not None:
                 errors.append(f"{path}: unreadable policy file: {exc}")
             continue
         if path.suffix.lower() == ".json":
             try:
                 data = json.loads(text)
-            except json.JSONDecodeError as exc:
+            except (ValueError, RecursionError) as exc:
                 if errors is not None:
                     errors.append(f"{path}: invalid JSON: {exc}")
                 continue

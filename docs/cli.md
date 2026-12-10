@@ -41,22 +41,22 @@ python scripts/audit_check.py audit .
 
 | Command | Purpose | Typical exit codes |
 |---|---|---|
-| `plan-auditor request init --file <f> [dir]` | Activate the host-owned request contract | `0` ok, `1` rejected |
-| `plan-auditor request status [dir]` | Verify activation and plan alignment | `0` aligned, `1` not |
+| `plan-auditor request init --file <f> [dir]` | Activate the host-owned request contract | `0` ok, `2` refused |
+| `plan-auditor request status [dir]` | Verify activation and plan alignment | `0` aligned, `2` not aligned/refused |
 | `plan-auditor validate [dir]` | Validate plan schema (deterministic core) | `0` valid, `1` invalid |
 | `plan-auditor run [dir] [ids...] [--force]` | Execute the checks of one or more steps | `0` verified, `1` failed, `2` tampered evidence |
 | `plan-auditor plan verify [dir]` | Validate the plan and seal the full contract | `0` sealed, `1` rejected |
 | `plan-auditor plan inspect [dir]` | Show plan structure, coverage, and seal | `0` ok |
-| `plan-auditor audit [dir]` | Integrated final gate across every active plan | `0` proven, `1` fail, `2` blocked |
-| `plan-auditor doctor [dir]` | Machine-readable health/capability report | `0` healthy, `1`/`2` degraded |
-| `plan-auditor evidence verify [dir]` | Re-verify the active and archived evidence chains | `0` valid, `1` broken |
-| `plan-auditor integrity init [dir]` | Create the external HMAC integrity material | `0` created, `1` refused |
-| `plan-auditor integrity status [dir]` | Report integrity configuration | `0` ok |
+| `plan-auditor audit [dir]` | Integrated final gate across every active plan | `0` proven, `1` fail, `2` blocked/refused, `3` unknown |
+| `plan-auditor doctor [dir]` | Machine-readable health/capability report | `0` healthy, `2` degraded/refused, `3` unknown |
+| `plan-auditor evidence verify [dir]` | Re-verify the active and archived evidence chains | `0` valid, `2` broken |
+| `plan-auditor integrity init [dir]` | Create the external HMAC integrity material | `0` created, `2` refused |
+| `plan-auditor integrity status [dir]` | Report integrity configuration | `0` ok, `2` configured but not authenticated |
 | `plan-auditor task list [dir]` | List plans as supervisor tasks | `0` ok |
 | `plan-auditor task inspect <id> [dir]` | Inspect one task | `0` ok, `1` unknown task |
 | `plan-auditor agents list [dir]` | Show registered agents and file conflicts | `0` ok |
 | `plan-auditor agents register <agent> [dir]` | Register an agent in the persistent registry | `0` ok |
-| `plan-auditor agents claim <agent> <paths...> [dir]` | Claim workspace file ownership | `0` ok, `1` conflict |
+| `plan-auditor agents claim <agent> <paths...> [dir]` | Claim workspace file ownership | `0` ok, `2` conflict/refused |
 | `plan-auditor agents release <agent> [dir]` | Release an agent's ownership | `0` ok |
 | `plan-auditor agents heartbeat <agent> [dir]` | Refresh an agent heartbeat | `0` ok |
 | `plan-auditor supervisor start [dir]` | Start the background supervisor daemon | `0` started |
@@ -80,6 +80,7 @@ plan-auditor request init . --file request-source.json
 plan-auditor-formalize compile .
 plan-auditor plan verify .
 plan-auditor run . 1
+plan-auditor integrity init .
 plan-auditor audit .
 ```
 
@@ -88,14 +89,10 @@ plan-auditor audit .
   contract **before** sealing; the auto-formalizer refuses to mutate a sealed
   plan, so formalize first. `plan verify` then seals the formalized contract.
 - `run` executes a step's real checks.
+- `integrity init` creates the external-key HMAC material. The completion
+  gate is authenticated-evidence only: a keyless chain fails `audit`
+  (exit 2) even when every step verifies.
 - `audit` is the completion gate. `0` is the only acceptable answer.
-
-With external-key HMAC integrity:
-
-```bash
-plan-auditor integrity init .
-plan-auditor audit .
-```
 
 ## Reading `doctor` output
 
@@ -103,7 +100,7 @@ plan-auditor audit .
 plan-auditor doctor .
 ```
 
-The report has three top-level objects:
+The report has five top-level objects:
 
 | Key | Meaning |
 |---|---|

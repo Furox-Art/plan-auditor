@@ -128,7 +128,7 @@ def load_config(workspace_root: str = ".") -> Config:
 
     try:
         data = json.loads(config_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError) as exc:
+    except (ValueError, UnicodeError, RecursionError, OSError) as exc:
         _register_policy_roots(workspace, "policies", errors)
         return Config(
             workspace_root=str(workspace),

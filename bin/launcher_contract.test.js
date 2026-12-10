@@ -289,4 +289,6 @@ if (!launcherAvailable()) {
 }
 
 process.stdout.write(`\nlauncher contract: ${failures} failure(s), ${skipped} skipped\n`);
-process.exit(failures === 0 ? 0 : 1);
+// A skipped behaviour check is not a pass: exit nonzero so a missing
+// python3/node cannot silently green the harness (CI provides both).
+process.exit(failures === 0 && skipped === 0 ? 0 : 1);

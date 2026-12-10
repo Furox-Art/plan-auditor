@@ -128,6 +128,10 @@ maintainer will arrange an encrypted channel.
 - Path traversal, symlink substitution or unsafe regular-file handling around
   `.plan-auditor/`, `request init --file`, or the evidence archives.
 - The blocking `Stop` hook in `hooks/gate_hook.py` exiting `0` for a failed gate.
+- The traffic watch surface (`plan-auditor traffic`): the loopback HTTPS
+  proxy, its local CA generation/removal and OS trust-store install, secret
+  masking in persisted traffic evidence, or daemon lifecycle handling
+  (including signalling processes).
 
 ## Out of scope
 

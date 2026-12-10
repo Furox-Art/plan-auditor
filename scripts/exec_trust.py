@@ -130,7 +130,7 @@ def _read_json_object(path: str, label: str) -> dict[str, Any]:
             json.dumps(value, ensure_ascii=False).encode("utf-8")
     except FileNotFoundError:
         raise
-    except (OSError, ValueError, UnicodeError) as exc:
+    except (OSError, ValueError, UnicodeError, RecursionError) as exc:
         raise PlanTrustError(f"{label} is unreadable ({exc}): {path}") from exc
     if not isinstance(value, dict):
         raise PlanTrustError(f"{label} root must be a JSON object: {path}")

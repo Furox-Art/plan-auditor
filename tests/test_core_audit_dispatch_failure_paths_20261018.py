@@ -15,15 +15,15 @@ def args(tmp_path, *, plan=None, ids=None, force=False, to=None):
 
 
 @pytest.mark.parametrize(
-    "command",
+    "command,expected_code",
     [
-        ac.cmd_validate,
-        ac.cmd_run,
-        ac.cmd_audit,
+        (ac.cmd_validate, 1),
+        (ac.cmd_run, 2),
+        (ac.cmd_audit, 2),
     ],
 )
 def test_malformed_runtime_config_is_explicit_failure_not_the_default(
-    monkeypatch, tmp_path, command, capsys
+    monkeypatch, tmp_path, command, expected_code, capsys
 ):
     monkeypatch.setattr(
         ac,
@@ -31,7 +31,7 @@ def test_malformed_runtime_config_is_explicit_failure_not_the_default(
         lambda _: (_ for _ in ()).throw(ValueError("tampered config")),
     )
     result = command(args(tmp_path))
-    assert result in (1, 2)
+    assert result == expected_code
     assert "CONFIG HATASI" in capsys.readouterr().out
 
 

@@ -92,7 +92,7 @@ def _iter_records(root: Path) -> Iterator[dict[str, Any]]:
                     continue
                 try:
                     record = json.loads(line)
-                except json.JSONDecodeError:
+                except (ValueError, RecursionError):
                     continue
                 if isinstance(record, dict):
                     yield record

@@ -1,4 +1,4 @@
-# Architecture — Plan Auditor v2.0 Supervisor
+# Architecture — Plan Auditor Supervisor
 
 Plan Auditor is now a **local-first, multi-layered AI Agent Verification
 Supervisor**. It runs *independently* of the main AI, verifies work with
@@ -158,7 +158,7 @@ SUPERVISOR_MODE = serial | parallel-warn | parallel-strict
 | Profile | Use case | Layers active |
 |---------|----------|---------------|
 | LIGHT | small tasks, low overhead | L0, L2, L3, L10, L13 |
-| STANDARD | normal repo/coding work | L0-L11, L13 |
+| STANDARD | normal repo/coding work | L0-L11, L13, L14 |
 | STRICT | bounty / production / security-sensitive | all layers + adversarial + parallel-strict |
 
 ---
@@ -240,6 +240,23 @@ supervisor/
   agents.py            L14
   daemon.py
   cli.py
+  agents_hardening.py  registry/lock hardening
+  assessment.py        integrated workspace assessment
+  audit_session.py     final-audit freeze session
+  contracts.py         environment contract
+  control_plane.py     control-plane path confinement
+  coverage.py          requirement coverage
+  exit_codes.py        the 0/1/2/3 CLI exit-code contract
+  formal_compiler.py   structured plan -> STRIPS contract compiler
+  formal_planning.py   STRIPS reachability over sealed plans
+  formal_semantics.py  formal semantics checks
+  integrity.py         external-key HMAC material
+  lock_hardening.py    registry lock hardening
+  orchestrator.py      workspace evaluation
+  plans.py             plan loading/sealing
+  request_contract.py  host-owned request activation
+  seal_migration.py    seal representation migration
+  traffic.py           outbound-traffic evidence watch
 policies/*.toml
 ```
 
@@ -257,10 +274,10 @@ plan-auditor supervisor stop
 plan-auditor supervisor status
 plan-auditor task list
 plan-auditor task inspect <id>
-plan-auditor plan verify <id>
-plan-auditor audit <id>
-plan-auditor evidence verify <id>
-plan-auditor doctor
+plan-auditor plan verify [dir] [--plan NAME]
+plan-auditor audit [dir] [--plan NAME]
+plan-auditor evidence verify [dir]
+plan-auditor doctor [dir]
 plan-auditor agents list
 ```
 

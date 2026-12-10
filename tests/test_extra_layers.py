@@ -132,7 +132,9 @@ def test_anchor_manifest_single_archive():
         with open(os.path.join(arch_dir, "evidence-1.jsonl"), "w") as f:
             f.write(json.dumps({"hash": "h1"}) + "\n")
         result = verify_anchor_chain(arch_dir)
-        assert result["anchored"] is True
+        # A prev-less legacy record carries no verifiable chain and can
+        # never anchor (hardened 2026-12-10).
+        assert result["anchored"] is False
 
 
 def test_anchor_detects_break():
@@ -146,7 +148,9 @@ def test_anchor_detects_break():
             f.write(json.dumps({"hash": "h2", "previous_archive_hash": "WRONG"}) + "\n")
         result = verify_anchor_chain(arch_dir)
         assert result["anchored"] is False
-        assert result["broken_at"] == 1
+        # Both records are legacy (prev-less), so the break is at the
+        # first archive under the hardened anchored() semantics.
+        assert result["broken_at"] == 0
 
 
 # --------------------------------------------------------------- L12 adversarial

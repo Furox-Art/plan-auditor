@@ -2,7 +2,9 @@
 
 Everything the tool creates lives under `.plan-auditor/` **inside the project you
 are auditing**. Nothing is written outside that directory, and nothing outside it
-is required to audit.
+is required to audit. One opt-in exception: the traffic watch's
+`--install-ca` writes its local CA into the OS trust store (that is its
+purpose), and `--remove-ca` removes it again.
 
 This page exists because "what will this tool do to my repository?" is a fair
 question to ask before running anything, and the answer should not require reading
@@ -69,8 +71,10 @@ separated rather than kept in one blob:
 ## What is not written
 
 - Nothing outside `.plan-auditor/` in the audited project.
-- Nothing in the user's home directory or global config.
-- No telemetry, no network calls, no usage counters.
+- Nothing in the user's home directory or global config — except the traffic
+  watch CA described above, only when you pass `--install-ca`.
+- No telemetry, no usage counters, and no network calls — except the opt-in
+  traffic watch proxying HTTPS you initiated through loopback.
 
 ## Cleaning up
 

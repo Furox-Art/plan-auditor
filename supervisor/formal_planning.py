@@ -185,7 +185,7 @@ def _parse_contract(
         errors.append(f"formal_planning contains unknown field(s): {unknown_root}")
 
     version = contract.get("version")
-    if version != FORMAL_VERSION:
+    if type(version) is not int or version != FORMAL_VERSION:
         errors.append(f"formal_planning.version must be {FORMAL_VERSION}")
 
     initial = _fact_list(contract.get("initial_facts"), "initial_facts", errors)
@@ -420,20 +420,21 @@ def _future_impossible(
     done: frozenset[int],
 ) -> bool:
     remaining = [action for action in contract.actions if action.step_id not in done]
-    future_adds = frozenset().union(*(action.add_effects for action in remaining)) if remaining else frozenset()
-    if not (contract.goal_facts - facts).issubset(future_adds):
+    # Contributor counts over remaining adds: a fact is reachable for an
+    # action when some OTHER remaining action adds it. Counting once is
+    # O(total adds) instead of rebuilding a union per action (quadratic).
+    add_counts: dict[str, int] = {}
+    for action in remaining:
+        for fact in action.add_effects:
+            add_counts[fact] = add_counts.get(fact, 0) + 1
+    if not (contract.goal_facts - facts).issubset(add_counts):
         return True
     for action in remaining:
         missing = action.preconditions - facts
-        other_adds = frozenset().union(
-            *(
-                other.add_effects
-                for other in remaining
-                if other.step_id != action.step_id
-            )
-        ) if len(remaining) > 1 else frozenset()
-        if not missing.issubset(other_adds):
-            return True
+        for fact in missing:
+            others = add_counts.get(fact, 0) - (1 if fact in action.add_effects else 0)
+            if others <= 0:
+                return True
     return False
 
 
@@ -977,18 +978,22 @@ def _cmd_export(args: argparse.Namespace) -> int:
 def _cmd_make_check(args: argparse.Namespace) -> int:
     try:
         raw = json.loads(Path(args.contract).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, UnicodeError, RecursionError) as exc:
         print(json.dumps({"outcome": "FAIL", "error": str(exc)}, indent=2))
         return 2
     if not isinstance(raw, dict):
         print(json.dumps({"outcome": "FAIL", "error": "contract JSON root must be an object"}, indent=2))
         return 2
-    check = make_formal_check(
-        raw,
-        fast_downward=args.fast_downward,
-        require_fast_downward=args.require_fast_downward,
-    )
-    print(json.dumps(check, indent=2, ensure_ascii=False))
+    try:
+        check = make_formal_check(
+            raw,
+            fast_downward=args.fast_downward,
+            require_fast_downward=args.require_fast_downward,
+        )
+        print(json.dumps(check, indent=2, ensure_ascii=False))
+    except (ValueError, RecursionError) as exc:
+        print(json.dumps({"outcome": "FAIL", "error": str(exc)}, indent=2))
+        return 2
     return 0
 
 

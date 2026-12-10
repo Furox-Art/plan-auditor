@@ -146,7 +146,10 @@ def _strict_external_json(source: str) -> Any:
         parse_float=_finite_json_float,
         parse_constant=_reject_json_constant,
     )
-    json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    try:
+        json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except RecursionError as exc:
+        raise ValueError("JSON nesting exceeds supported depth") from exc
     return payload
 
 
@@ -171,7 +174,7 @@ def _validated_runtime_config(base):
         if len(raw) > MAX_SUPERVISOR_CONFIG_CHARS:
             raise ValueError("supervisor config exceeds input size limit")
         data = _strict_external_json(raw)
-    except (OSError, ValueError, UnicodeError) as exc:
+    except (OSError, ValueError, UnicodeError, RecursionError) as exc:
         raise ValueError("invalid supervisor config: %s" % exc) from exc
     if not isinstance(data, dict):
         raise ValueError("supervisor config root must be an object")
@@ -852,6 +855,49 @@ def _bounded_command(command, base, timeout, max_output):
 
 
 
+def _regex_search_bounded(pattern: str, text: str, timeout_value: Any) -> tuple[bool | None, str]:
+    """``re.search`` in a child process under a wall-clock timeout.
+
+    Patterns are plan-supplied: catastrophic backtracking (``(a+)+$``)
+    hung the in-process search indefinitely because subprocess timeouts
+    for ``run`` checks never covered regex checks. Returns
+    ``(matched, detail)`` where matched is None on error/timeout.
+    """
+    script = (
+        "import json,re,sys\n"
+        "spec=json.load(sys.stdin)\n"
+        "try:\n"
+        "    found=re.search(spec['pattern'],spec['text']) is not None\n"
+        "except re.error as exc:\n"
+        "    print('invalid:'+str(exc)); raise SystemExit(3)\n"
+        "print('1' if found else '0')\n"
+    )
+    try:
+        timeout_s = float(timeout_value)
+    except (TypeError, ValueError, OverflowError):
+        timeout_s = 10.0
+    if not (0 < timeout_s <= 3600):
+        timeout_s = 10.0
+    try:
+        completed = subprocess.run(
+            [sys.executable, "-c", script],
+            input=json.dumps({"pattern": pattern, "text": text}).encode("utf-8"),
+            capture_output=True,
+            timeout=timeout_s,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return None, f"regex search timed out after {timeout_s:g}s"
+    except OSError as exc:
+        return None, f"regex search could not start: {exc}"
+    out = completed.stdout.decode("utf-8", "replace").strip()
+    if completed.returncode == 3 and out.startswith("invalid:"):
+        return None, f"invalid regex: {out[len('invalid:'):]}"
+    if completed.returncode != 0:
+        return None, f"regex search failed (exit {completed.returncode})"
+    return out == "1", ""
+
+
 def run_check(check, base, timeout=300):
     """Return ``(passed, detail, output_tail)`` with strict runtime bounds."""
     kind = check["type"]
@@ -884,10 +930,12 @@ def run_check(check, base, timeout=300):
         if pattern is not None:
             if not isinstance(pattern, str) or not pattern:
                 return False, "output_regex must be a non-empty string", output[-1500:]
-            try:
-                matched = re.search(pattern, output) is not None
-            except re.error as exc:
-                return False, "invalid output_regex: %s" % exc, output[-1500:]
+            matched, regex_error = _regex_search_bounded(
+                pattern, output, check.get("timeout", timeout)
+            )
+            if matched is None:
+                return False, regex_error.replace(
+                    "invalid regex:", "invalid output_regex:", 1), output[-1500:]
             ok = ok and matched
             detail += "; output_regex=%s" % ("matched" if matched else "DID NOT MATCH")
         return ok, detail, output[-1500:]
@@ -919,10 +967,11 @@ def run_check(check, base, timeout=300):
         pattern = check.get("pattern")
         if not isinstance(pattern, str) or not pattern:
             return False, "regex pattern must be a non-empty string", ""
-        try:
-            ok = re.search(pattern, content) is not None
-        except re.error as exc:
-            return False, "invalid regex: %s" % exc, ""
+        ok, regex_error = _regex_search_bounded(
+            pattern, content, check.get("timeout", timeout)
+        )
+        if ok is None:
+            return False, regex_error, ""
         detail = "pattern %s" % ("matched" if ok else "DID NOT MATCH")
         if truncated:
             detail += f" (scan truncated at {limit} bytes)"
@@ -967,7 +1016,7 @@ def _last_record_hash(path):
         return "GENESIS"
     try:
         value = json.loads(text.rsplit("\n", 1)[-1])
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
         return "GENESIS"
     if not isinstance(value, dict):
         return "GENESIS"
@@ -1354,42 +1403,53 @@ def verify_chain(base):
     prev = _latest_archive_tail(base) or "GENESIS"
     count = 0
     with open(path, encoding="utf-8") as handle:
-        for line_no, line in enumerate(handle, 1):
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rec = _strict_external_json(line)
-            except (ValueError, UnicodeError):
-                return False, count, f"line {line_no} is not strict JSON"
-            if not isinstance(rec, dict):
-                return False, count, f"line {line_no} is not a JSON object"
-            if rec.get("prev") != prev:
-                return False, count, "line %s: prev chain broken" % line_no
-            actual = rec.get("hash")
-            expected = hashlib.sha256(canonical(_evidence_hash_payload(rec)).encode("utf-8")).hexdigest()
-            if actual != expected:
-                return False, count, "line %s: hash mismatch (tampered?)" % line_no
-            auth = rec.get("auth")
-            if key is not None:
-                if not verify_auth(key, EVIDENCE_RECORD_DOMAIN, _evidence_auth_payload(rec), auth):
-                    return False, count, "line %s: HMAC verification failed" % line_no
-            elif isinstance(auth, dict) and auth.get("alg") == UNSIGNED_ALG:
-                # Deliberately unsigned record. The hash chain still binds the
-                # record, but the chain is rebuildable by anyone with write
-                # access to the workspace, so it is tamper-evidence only —
-                # NOT authentication. The completion gate gets that verdict
-                # from evidence_is_authenticated, not from this function.
-                pass
-            elif auth is None:
-                # Records written before unsigned records carried an explicit
-                # descriptor are treated as unsigned under the same rule:
-                # absence of authentication is reported, never assumed.
-                pass
-            else:
-                return False, count, "line %s: authenticated evidence requires an HMAC key" % line_no
-            prev = actual
-            count += 1
+        line_no = 0
+        try:
+            while True:
+                line = handle.readline()
+                if not line:
+                    break
+                line_no += 1
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = _strict_external_json(line)
+                except (ValueError, UnicodeError):
+                    return False, count, f"line {line_no} is not strict JSON"
+                if not isinstance(rec, dict):
+                    return False, count, f"line {line_no} is not a JSON object"
+                if rec.get("prev") != prev:
+                    return False, count, "line %s: prev chain broken" % line_no
+                actual = rec.get("hash")
+                try:
+                    expected = hashlib.sha256(canonical(_evidence_hash_payload(rec)).encode("utf-8")).hexdigest()
+                except (ValueError, RecursionError):
+                    return False, count, f"line {line_no}: hash uncomputable"
+                if actual != expected:
+                    return False, count, "line %s: hash mismatch (tampered?)" % line_no
+                auth = rec.get("auth")
+                if key is not None:
+                    if not verify_auth(key, EVIDENCE_RECORD_DOMAIN, _evidence_auth_payload(rec), auth):
+                        return False, count, "line %s: HMAC verification failed" % line_no
+                elif isinstance(auth, dict) and auth.get("alg") == UNSIGNED_ALG:
+                    # Deliberately unsigned record. The hash chain still binds the
+                    # record, but the chain is rebuildable by anyone with write
+                    # access to the workspace, so it is tamper-evidence only —
+                    # NOT authentication. The completion gate gets that verdict
+                    # from evidence_is_authenticated, not from this function.
+                    pass
+                elif auth is None:
+                    # Records written before unsigned records carried an explicit
+                    # descriptor are treated as unsigned under the same rule:
+                    # absence of authentication is reported, never assumed.
+                    pass
+                else:
+                    return False, count, "line %s: authenticated evidence requires an HMAC key" % line_no
+                prev = actual
+                count += 1
+        except UnicodeDecodeError:
+            return False, count, "evidence log is not valid UTF-8"
     if key is not None:
         ok, problem = _verify_evidence_head(base, key)
         if not ok:
@@ -1467,6 +1527,11 @@ def _normalize_snapshot_rel(value):
         raise ValueError("snapshot path must consist of safe basename parts: %s" % value)
     if parts[0] in _FINGERPRINT_SKIP_DIRS:
         raise ValueError("auditor/git/cache metadata cannot be included in a snapshot: %s" % value)
+    if PG_DIR in parts:
+        # The control plane must never be a snapshot target at any depth:
+        # `a/<control-dir>` bypassed the first-component check and wrote
+        # through a linked parent into the auditor's own state.
+        raise ValueError(f"snapshot path traverses the auditor control plane: {value}")
     return "/".join(parts)
 
 
@@ -1485,6 +1550,14 @@ def _snapshot_lexical_path(base, rel):
             raise ValueError
     except ValueError as exc:
         raise ValueError("snapshot parent symlink escapes the workspace: %s" % rel) from exc
+    # A symlinked parent INSIDE the workspace passes the escape check
+    # above while redirecting writes (e.g. a -> .plan-auditor). Refuse
+    # any symlinked existing component on the way to the target.
+    current = root
+    for part in rel.split("/")[:-1]:
+        current = os.path.join(current, part)
+        if os.path.islink(current):
+            raise ValueError(f"snapshot path traverses a symlink: {rel}")
     return target
 
 
@@ -1854,10 +1927,14 @@ def print_table(plan, name=None):
     print("%-4s %-42s %-9s %s" % ("ID", "STEP", "STATUS", "CHECKS"))
     print("-" * 70)
     for step in plan["steps"]:
-        title = (step.get("title") or "")[:40]
+        if not isinstance(step, dict):
+            continue
+        title = str(step.get("title") or "")[:40]
         checks = step.get("verify", [])
+        check_count = len(checks) if isinstance(checks, list) else 0
         print("%-4s %-42s %-9s %s" % (
-            step["id"], title, step.get("status", "pending").upper(), "%s checks" % len(checks),
+            step.get("id", "?"), title, str(step.get("status", "pending")).upper(),
+            "%s checks" % check_count,
         ))
 
 

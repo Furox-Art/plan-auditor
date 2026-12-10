@@ -137,13 +137,16 @@ requirements no longer match it.
 plan-auditor request init . --file request-source.json
 plan-auditor plan verify .
 plan-auditor run . 1
+plan-auditor integrity init .
 plan-auditor audit .
 ```
 
-The transcript below is the unauthenticated flow (`"authenticated": false`).
-With external-key HMAC integrity, run `plan-auditor integrity init .` (with
-your key configured) before `plan-auditor audit .`; see the sequence in
-[the CLI reference](cli.md#the-sequence-that-matters).
+The completion gate is authenticated-evidence only: without external-key
+HMAC integrity (`plan-auditor integrity init .` with your key configured),
+`audit` fails with exit 2 even when every step verifies — a keyless chain
+is tamper-evident but rebuildable. The transcript below predates that gate
+(it shows the unauthenticated flow, `"authenticated": false`); the commands
+and verdicts are otherwise unchanged.
 
 Real output:
 

@@ -79,10 +79,14 @@ def test_regular_file_manifest_hashes_exact_file_bytes(tmp_path):
 
 
 def test_directory_manifest_retains_type_and_actual_mode(tmp_path):
+    import stat as _stat
+
     (tmp_path / "data").mkdir()
     result = ac._snapshot_manifest_entry(str(tmp_path), "data")
     assert result["type"] == "dir"
-    assert result["mode"] == 0o755 or result["mode"] & 0o700 == 0o700
+    # Exact filesystem mode, not a masked subset: masking the recorded
+    # mode with & 0o700 would otherwise pass a weaker assert silently.
+    assert result["mode"] == _stat.S_IMODE((tmp_path / "data").stat().st_mode)
 
 
 @pytest.mark.skipif(os.name == "nt", reason="os.mkfifo is unavailable on Windows")

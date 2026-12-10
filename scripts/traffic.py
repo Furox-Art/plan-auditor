@@ -18,11 +18,13 @@ import argparse
 import contextlib
 import datetime as _dt
 import hashlib
+import hmac
 import http.client
 import ipaddress
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
 import socket
@@ -375,15 +377,22 @@ class TrafficRequest:
 
 
 def mask_secret(value: str) -> str:
-    if not value:
-        return "***"
-    if len(value) < 12:
-        return "***"
-    return f"{value[:4]}…{value[-4:]}"
+    # Reveal nothing: first/last characters plus a fingerprint made the
+    # persisted evidence brute-forceable (the unknown middle of a
+    # 12-char secret is exactly what the fingerprint verified guesses
+    # against). Length is not secret, characters are.
+    return "***"
+
+
+_FINGERPRINT_KEY = secrets.token_bytes(32)
 
 
 def _fingerprint(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+    # Keyed per process: stable for dedupe/grouping within a run, but a
+    # persisted fingerprint cannot be dictionary-attacked offline.
+    return hmac.new(
+        _FINGERPRINT_KEY, value.encode("utf-8"), hashlib.sha256
+    ).hexdigest()[:16]
 
 
 def _iter_secret_hits(sources: Iterable[tuple[str, str]]) -> tuple[SecretHit, ...]:
@@ -1156,6 +1165,8 @@ def _read_chunked(rfile: BinaryIO) -> bytes:
             size = int(size_text, 16)
         except ValueError as exc:
             raise ProxyError("invalid chunk size") from exc
+        if size < 0:
+            raise ProxyError("invalid chunk size")
         if size == 0:
             while True:
                 trailer = rfile.readline(MAX_HEADER_BYTES)

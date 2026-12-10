@@ -47,8 +47,8 @@ const useShell = process.platform === 'win32';
 if (
   spawnSync(npmCmd, ['--version'], { stdio: 'ignore', shell: useShell }).status !== 0
 ) {
-  process.stdout.write('SKIP  npm is unavailable; the lifecycle test cannot run\n');
-  process.exit(0);
+  process.stdout.write('FAIL  npm is unavailable; the lifecycle test cannot run\n');
+  process.exit(1);
 }
 
 const pkgOriginal = fs.readFileSync(PKG, 'utf8');

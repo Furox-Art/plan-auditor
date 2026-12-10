@@ -116,7 +116,9 @@ def validate_request(value: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(value, dict):
         return ["request contract root must be an object"]
-    if value.get("format_version", REQUEST_FORMAT_VERSION) != REQUEST_FORMAT_VERSION:
+    if type(value.get("format_version", REQUEST_FORMAT_VERSION)) is not int or value.get(
+        "format_version", REQUEST_FORMAT_VERSION
+    ) != REQUEST_FORMAT_VERSION:
         errors.append("unsupported request contract format_version")
     if not isinstance(value.get("task"), str) or not value.get("task", "").strip():
         errors.append("request task must be a non-empty string")
@@ -335,7 +337,7 @@ def verify_request_contract(root: str | Path) -> RequestStatus:
     try:
         request_value = _read_object(rpath)
         activation_value = _read_object(apath)
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         return RequestStatus(True, False, f"request contract unreadable: {exc}")
     errors = validate_request(_payload(request_value))
     if errors:
@@ -353,8 +355,10 @@ def verify_request_contract(root: str | Path) -> RequestStatus:
     }
     if (
         set(activation_payload) != activation_keys
+        or type(activation_payload.get("format_version")) is not int
         or activation_payload.get("format_version") != ACTIVATION_FORMAT_VERSION
         or activation_payload.get("activated") is not True
+        or type(activation_payload.get("generation")) is not int
         or activation_payload.get("generation") != 1
         or activation_payload.get("request_sha256") != digest
     ):

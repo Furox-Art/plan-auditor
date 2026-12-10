@@ -157,14 +157,16 @@ serialized by the auditor.
 Supervisor PASS requires **every active default/named plan** to pass. A named
 plan cannot be hidden by a passing default plan.
 
-Recommended final sequence:
+Recommended final sequence (the completion gate requires an authenticated
+chain; a keyless chain fails `audit` with exit 2):
 
 ```bash
 plan-auditor plan verify .
+plan-auditor integrity init .
 plan-auditor audit .
 ```
 
-For authenticated integrity, seal first, then initialize the external-key state:
+Seal first, then initialize the external-key state:
 
 ```bash
 plan-auditor plan verify .

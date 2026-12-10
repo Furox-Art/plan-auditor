@@ -41,7 +41,7 @@ def read_state(workspace: str | Path) -> dict[str, Any] | None:
     path = state_path(workspace)
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return None
     return value if isinstance(value, dict) else None
 
@@ -49,7 +49,7 @@ def read_state(workspace: str | Path) -> dict[str, Any] | None:
 def read_assessment(workspace: str | Path) -> dict[str, Any] | None:
     try:
         value = json.loads(assessment_path(workspace).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, UnicodeError, RecursionError):
         return None
     return value if isinstance(value, dict) else None
 

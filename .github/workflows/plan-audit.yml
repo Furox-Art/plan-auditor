@@ -54,8 +54,8 @@ jobs:
           report="$(mktemp)"
           trap 'rm -f "$report"' EXIT
           sudo -n "$(command -v python)" -m pytest tests/ -q -rs | tee "$report"
-          if grep -Eq '(^|[[:space:]])[1-9][0-9]* skipped' "$report"; then
-            echo "::error::The privileged Linux suite skipped one or more tests."
+          if grep -Eq '(^|[[:space:]])[1-9][0-9]* (skipped|xfailed)' "$report"; then
+            echo "::error::The privileged Linux suite skipped or xfailed one or more tests."
             exit 1
           fi
       # Exercise installed-wheel coverage with the same Linux root privileges
@@ -68,8 +68,8 @@ jobs:
           report="$(mktemp)"
           trap 'rm -f "$report"' EXIT
           sudo -n "$(command -v python)" -m pytest tests/ -q -rs --cov --cov-report=term-missing --cov-report=xml:coverage.xml | tee "$report"
-          if grep -Eq '(^|[[:space:]])[1-9][0-9]* skipped' "$report"; then
-            echo "::error::The coverage run skipped one or more tests."
+          if grep -Eq '(^|[[:space:]])[1-9][0-9]* (skipped|xfailed)' "$report"; then
+            echo "::error::The coverage run skipped or xfailed one or more tests."
             exit 1
           fi
           sudo -n "$(command -v python)" -m coverage json -o coverage.json

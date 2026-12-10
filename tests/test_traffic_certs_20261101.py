@@ -238,13 +238,23 @@ class TestInstallTrust:
         runner = FakeRunner()
         ok, detail = install_trust(real_ca.cert_path, runner=runner, platform="win32", ca=real_ca)
         assert ok and "Root store" in detail
-        assert runner.calls[0][:3] == ["certutil", "-addstore", "-user"]
-        assert runner.calls[1][0] == "certutil"
+        assert runner.calls[0] == [
+            "certutil", "-addstore", "-user", "Root", str(real_ca.cert_path),
+        ]
+        assert runner.calls[1] == [
+            "certutil", "-user", "-store", "Root", real_ca.fingerprint(),
+        ]
 
     def test_windows_without_ca_object_computes_thumbprint(self, real_ca):
+        from scripts.traffic import certificate_fingerprint
+
         runner = FakeRunner()
         ok, _ = install_trust(real_ca.cert_path, runner=runner, platform="win32")
         assert ok
+        assert runner.calls[1] == [
+            "certutil", "-user", "-store", "Root",
+            certificate_fingerprint(real_ca.cert_path),
+        ]
 
     def test_windows_add_failure(self, real_ca):
         ok, detail = install_trust(
@@ -321,13 +331,23 @@ class TestUninstallTrust:
             real_ca.cert_path, runner=runner, platform="win32", ca=real_ca
         )
         assert ok and "removed from the current-user Root store" in detail
-        assert runner.calls[0][:3] == ["certutil", "-delstore", "-user"]
+        assert runner.calls[0] == [
+            "certutil", "-delstore", "-user", "Root", real_ca.fingerprint(),
+        ]
+        assert runner.calls[1] == [
+            "certutil", "-user", "-store", "Root", real_ca.fingerprint(),
+        ]
 
     def test_windows_without_ca_object(self, real_ca):
+        from scripts.traffic import certificate_fingerprint
+
+        runner = FakeRunner(returncodes=[0, 1])
         ok, _ = uninstall_trust(
-            real_ca.cert_path, runner=FakeRunner(returncodes=[0, 1]), platform="win32"
+            real_ca.cert_path, runner=runner, platform="win32"
         )
         assert ok
+        assert runner.calls[0][-1] == certificate_fingerprint(real_ca.cert_path)
+        assert runner.calls[1][-1] == certificate_fingerprint(real_ca.cert_path)
 
     def test_windows_delete_failure(self, real_ca):
         ok, detail = uninstall_trust(

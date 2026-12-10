@@ -170,7 +170,25 @@ def test_stale_lock_from_a_dead_holder_is_stolen(tmp_path: Path, monkeypatch):
         # process object, and its PID, reachable while that handle exists.
         # Closing it is what makes the PID genuinely gone.
         dead._handle.Close()
-    if core._pid_is_alive(dead.pid):
+
+    def _really_alive(pid: int) -> bool:
+        # Independent of the SUT's own probe: a mutant _pid_is_alive that
+        # always answers True must fail here, not skip the test.
+        if os.name == "nt":
+            import ctypes
+
+            handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+            if not handle:
+                return False
+            ctypes.windll.kernel32.CloseHandle(handle)
+            return True
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return False
+        return True
+
+    if _really_alive(dead.pid):
         pytest.skip("the finished child's PID was recycled before the probe")
     lock = _lock_path(base)
     _stale_lock(lock, {"pid": dead.pid, "host": socket.gethostname(), "ts": 0})

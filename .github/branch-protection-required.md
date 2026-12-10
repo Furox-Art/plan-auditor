@@ -81,11 +81,12 @@ All checks must pass on the exact commit SHA being merged:
 | `wheel-cli-smoke (windows-latest)` | `wheel-cli-smoke.yml` |
 | `wheel-cli-smoke (macos-latest)` | `wheel-cli-smoke.yml` |
 
-`python-compat` deliberately is **not** required. It fans out to twelve jobs
-(4 interpreters x 3 operating systems); requiring all twelve would make the
-merge queue unusably slow while adding no signal beyond what `audit` and
-`wheel-cli-smoke` already cover. It still runs on every push and pull request,
-so a platform-specific failure is visible on the PR itself.
+`python-compat` deliberately is **not** required. It runs three jobs
+(Python 3.11–3.13 on Ubuntu only; Windows/macOS coverage lives in
+`wheel-cli-smoke` and the non-required `windows-unit-tests` job); requiring
+it would add no signal beyond what `audit` and `wheel-cli-smoke` already
+cover. It still runs on every push and pull request, so a
+platform-specific failure is visible on the PR itself.
 
 ## Release environment
 

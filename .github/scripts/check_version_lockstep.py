@@ -87,6 +87,19 @@ def _citation_version() -> str:
     return match.group(1)
 
 
+def _codemeta_version() -> str:
+    data = json.loads((ROOT / "codemeta.json").read_text(encoding="utf-8"))
+    return str(data["version"])
+
+
+def _release_trigger_version() -> str:
+    text = (ROOT / ".github" / "pypi-release-trigger").read_text(encoding="utf-8")
+    match = re.search(r"plan-auditor\s+(\d+\.\d+\.\d+)", text)
+    if match is None:
+        raise SystemExit(".github/pypi-release-trigger names no plan-auditor version.")
+    return match.group(1)
+
+
 def _changelog_latest() -> str:
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     releases = CHANGELOG_RELEASE.findall(text)
@@ -175,6 +188,8 @@ def main() -> int:
         "package.json": _package_json_version(),
         "SKILL.md": _skill_version(),
         "CITATION.cff": _citation_version(),
+        "codemeta.json": _codemeta_version(),
+        ".github/pypi-release-trigger": _release_trigger_version(),
         "CHANGELOG.md (newest release)": _changelog_latest(),
     }
 

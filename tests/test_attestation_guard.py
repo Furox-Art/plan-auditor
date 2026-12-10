@@ -34,10 +34,17 @@ def _workflow_text() -> str:
 
 def test_the_attestation_guard_is_invoked_by_a_workflow_step() -> None:
     """A guard nothing runs is not a guard."""
-    text = _workflow_text()
-    assert "docs/check_attestation_claims.py" in text, (
-        "no workflow runs docs/check_attestation_claims.py; a documentation drift "
-        "in a supply-chain provenance claim is invisible to every other job"
+    lint_text = (ROOT / ".github" / "workflows" / "lint.yml").read_text(encoding="utf-8")
+    executable_lines = [
+        line.strip() for line in lint_text.splitlines()
+        if "check_attestation_claims.py" in line and not line.strip().startswith("#")
+    ]
+    assert any(
+        line.startswith("run:") and "python docs/check_attestation_claims.py" in line
+        for line in executable_lines
+    ), (
+        "no workflow step executes docs/check_attestation_claims.py "
+        "(a comment mentioning it does not run it)"
     )
 
 
@@ -61,9 +68,9 @@ def test_the_guard_is_not_gated_behind_a_manual_only_trigger() -> None:
         if "check_attestation_claims.py" not in text:
             continue
         triggers = text.split("jobs:", 1)[0]
-        assert "workflow_dispatch" not in triggers or "push" in triggers, (
-            f"{path.name} only runs on manual dispatch; the guard would never run "
-            "on a pull request, which is where drift arrives from"
+        assert "pull_request" in triggers and "push" in triggers, (
+            f"{path.name} does not trigger on push/pull_request; the guard "
+            "would never run where drift arrives from"
         )
 
 
