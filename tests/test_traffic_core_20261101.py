@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -297,6 +298,7 @@ class TestPathsAndState:
         path.write_text("null", encoding="utf-8")
         assert load_trust_marker(tmp_path) is None
 
+    @pytest.mark.skipif(os.name == "nt", reason="pid_is_alive probes via OpenProcess on Windows, not os.kill")
     def test_pid_liveness_proves_death_only(self, monkeypatch):
         assert pid_is_alive(True) is False
         assert pid_is_alive("1") is False

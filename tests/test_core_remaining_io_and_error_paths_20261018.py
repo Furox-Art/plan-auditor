@@ -95,6 +95,7 @@ def test_lock_holder_with_missing_file_is_not_presumed_dead(tmp_path):
     assert ac._lock_holder_dead(str(tmp_path / "missing.lock")) is False
 
 
+@pytest.mark.skipif(os.name == "nt", reason="_pid_is_alive probes via OpenProcess on Windows, not os.kill")
 def test_pid_probe_does_not_presume_access_denied_means_dead(monkeypatch):
     def refuse(pid, sig):
         raise PermissionError("cannot inspect")
@@ -103,6 +104,7 @@ def test_pid_probe_does_not_presume_access_denied_means_dead(monkeypatch):
     assert ac._pid_is_alive(345) is True
 
 
+@pytest.mark.skipif(os.name == "nt", reason="_pid_is_alive probes via OpenProcess on Windows, not os.kill")
 def test_pid_probe_windows_error_87_is_only_unknown_pid_signal(monkeypatch):
     error = OSError("invalid process")
     error.winerror = 87

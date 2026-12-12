@@ -173,6 +173,7 @@ def test_archive_tail_reads_actual_latest_archive_only_when_checkpoint_unavailab
         ("windows_notfound", False),
     ],
 )
+@pytest.mark.skipif(os.name == "nt", reason="_pid_is_alive probes via OpenProcess on Windows, not os.kill")
 def test_pid_liveness_uses_real_process_probe_error_semantics(monkeypatch, condition, value):
     def simulate(_pid, _signal):
         if condition == "notfound":

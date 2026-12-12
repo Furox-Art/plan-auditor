@@ -164,6 +164,7 @@ def test_unsigned_registry_head_is_written_only_from_recorded_tail(tmp_path):
     assert state.verify_registry_chain() is True
 
 
+@pytest.mark.skipif(os.name == "nt", reason="_pid_alive probes via OpenProcess on Windows, not os.kill")
 def test_pid_liveness_probe_rejects_nonexistent_pid_and_reports_access_issues(monkeypatch):
     assert reg._pid_alive(0) is False
     monkeypatch.setattr(reg.os, "kill", lambda *_: (_ for _ in ()).throw(OSError("not permitted")))

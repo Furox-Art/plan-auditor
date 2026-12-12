@@ -296,10 +296,49 @@ def load_trust_marker(workspace: str | Path) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
+def _windows_pid_alive(pid: int) -> bool:
+    """Probe a Windows process without sending a signal or mutating it."""
+    try:
+        import ctypes
+        import ctypes.wintypes
+
+        process_query_limited_information = 0x1000
+        still_active = 259
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        open_process = kernel32.OpenProcess
+        open_process.argtypes = [ctypes.wintypes.DWORD, ctypes.wintypes.BOOL, ctypes.wintypes.DWORD]
+        open_process.restype = ctypes.wintypes.HANDLE
+        get_exit_code = kernel32.GetExitCodeProcess
+        get_exit_code.argtypes = [ctypes.wintypes.HANDLE, ctypes.POINTER(ctypes.wintypes.DWORD)]
+        get_exit_code.restype = ctypes.wintypes.BOOL
+        close_handle = kernel32.CloseHandle
+        close_handle.argtypes = [ctypes.wintypes.HANDLE]
+        close_handle.restype = ctypes.wintypes.BOOL
+
+        handle = open_process(process_query_limited_information, False, pid)
+        if not handle:
+            return False
+        try:
+            code = ctypes.wintypes.DWORD()
+            if not get_exit_code(handle, ctypes.byref(code)):
+                return False
+            return code.value == still_active
+        finally:
+            close_handle(handle)
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
 def pid_is_alive(pid: object) -> bool:
-    """Only a provably dead PID reports dead (same discipline as the core)."""
+    """Only a provably dead PID reports dead (same discipline as the core).
+
+    Windows probes go through ``OpenProcess``: ``os.kill(pid, 0)`` is
+    ``CTRL_C_EVENT`` there, not a liveness probe.
+    """
     if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
         return False
+    if os.name == "nt":
+        return _windows_pid_alive(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:

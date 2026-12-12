@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from .assessment import assessment_path
+from .assessment import assessment_path, write_assessment
 from .config import load_config
 from .orchestrator import evaluate_workspace
 from .watchdog import Watchdog
@@ -220,9 +220,8 @@ def run_daemon(workspace: str, profile: str, mode: str) -> int:
     # Callers can distinguish a live startup from a crashed child without
     # weakening the requirement that only an assessed daemon becomes running.
     write_state("starting")
-    assessment = _safe_assessment(root, profile, mode)
+    assessment = write_assessment(root, _safe_assessment(root, profile, mode))
     gate_outcome = str(assessment.get("outcome", "UNKNOWN"))
-    _atomic_write_json(assessment_path(root), assessment)
     write_state("running")
 
     interval = max(0.5, min(float(cfg.heartbeat_sec), 5.0))
@@ -232,9 +231,8 @@ def run_daemon(workspace: str, profile: str, mode: str) -> int:
             _append_events(root, result.events)
             events_seen += len(result.events)
 
-            assessment = _safe_assessment(root, profile, mode)
+            assessment = write_assessment(root, _safe_assessment(root, profile, mode))
             gate_outcome = str(assessment.get("outcome", "UNKNOWN"))
-            _atomic_write_json(assessment_path(root), assessment)
             write_state("running")
             if _interruptible_wait(root, interval, lambda: should_stop):
                 break
@@ -245,9 +243,8 @@ def run_daemon(workspace: str, profile: str, mode: str) -> int:
             # No stop request is pending.
             pass
         # Final assessment captures any changes observed during shutdown.
-        assessment = _safe_assessment(root, profile, mode)
+        assessment = write_assessment(root, _safe_assessment(root, profile, mode))
         gate_outcome = str(assessment.get("outcome", "UNKNOWN"))
-        _atomic_write_json(assessment_path(root), assessment)
         write_state("stopped")
     return 0
 

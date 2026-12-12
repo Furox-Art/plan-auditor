@@ -69,19 +69,23 @@ per-channel measurements in
 
 ## Quick start (verified, 5 minutes)
 
-`tests/test_readme_quickstart.py` runs these commands on every CI run and compares the
-transcript to real output without normalising hash values, so it cannot drift. Copy the
-two files verbatim — `request-source.json` is the input to the `request_sha256` below.
+`tests/test_readme_quickstart.py` runs these commands in the plan-audit and
+release test suites and compares the transcript to real output (64-hex hashes
+are masked to `<sha256>` in the main comparison; a second test checks the
+documented digests appear unnormalised in the output), so drift in commands
+or wording fails CI. Copy the two files verbatim — `request-source.json` is the input to the `request_sha256` below.
 
 **1. Create the project and the plan.**
 
 ```bash
 mkdir plan-auditor-demo && cd plan-auditor-demo
 mkdir .plan-auditor
+printf '# Demo project\n' > README.md
 ```
 
-`.plan-auditor/plan.json`, and `request-source.json` beside it — the host-owned
-statement of what you asked for, sealed on activation so the agent cannot restate it:
+`.plan-auditor/plan.json`, and `request-source.json` beside it (in the demo
+root, not inside `.plan-auditor/`) — the host-owned statement of what you
+asked for, sealed on activation so the agent cannot restate it:
 
 ```json
 {
@@ -231,7 +235,9 @@ Entry points: the `plan-auditor` CLI (`request`, `plan`, `evidence`, `integrity`
 `supervisor`, `task`, `agents`, `run`, `validate`, `audit`, `traffic`, `doctor`); the core
 `python scripts/audit_check.py` (`validate`, `run`, `audit`, `status`, `snapshot`,
 `rollback`); and `plan-auditor-formalize`, `plan-auditor-formal` (`verify`,
-`export-pddl`, `make-check`) and `plan-auditor-migrate-seal`.
+`export-pddl`, `make-check`) and `plan-auditor-migrate-seal`. The supervisor
+daemon (`plan-auditor supervisor start|stop|status`) persists assessments in
+the background; see [cli.md](https://github.com/Furox-Art/plan-auditor/blob/main/docs/cli.md).
 
 Check types are `run`, `exec`, `pytest`, `regex` and `file_exists`; `regex` and
 `file_exists` are non-behavioural and cannot verify a step alone. Exit codes are `0`
@@ -269,13 +275,16 @@ The docs workflow (`.github/workflows/docs.yml`) builds it with
 
 ## Releasing
 
-Both registries release from `main` via one trigger: `workflow_dispatch`, or a push
-touching `.github/pypi-release-trigger`. `release.yml` publishes to PyPI over OIDC
+Both registries release from `main`: a push touching
+`.github/pypi-release-trigger` triggers both workflows, while each
+`workflow_dispatch` fires only the one workflow you dispatch. `release.yml` publishes to PyPI over OIDC
 trusted publishing only (no PyPI token in secrets); `npm-publish.yml` publishes to npm
 with `--provenance` (an explicit `use_token_fallback` dispatch swaps in `NPM_TOKEN`
 and cannot produce provenance). Jobs gate on `github.ref == 'refs/heads/main'`; the
 version-lockstep check requires one version across every source first. After publish,
-`sign-release.yml` attaches a cosign-signed source archive to the GitHub Release.
+`sign-release.yml` attaches a cosign-signed source archive to the GitHub Release
+(triggered by the PyPI release workflow's success; skipped when no GitHub
+Release/tag exists or the archive is already signed).
 Details: [release status](https://github.com/Furox-Art/plan-auditor/blob/main/docs/release-status.md#how-a-release-happens).
 
 ## Related projects
