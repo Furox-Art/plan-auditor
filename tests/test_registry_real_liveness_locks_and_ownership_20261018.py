@@ -171,3 +171,18 @@ def test_pid_liveness_probe_rejects_nonexistent_pid_and_reports_access_issues(mo
     assert reg._pid_alive(778899) is False
     monkeypatch.setattr(reg.os, "kill", lambda *_: None)
     assert reg._pid_alive(12345) is True
+
+
+def test_verify_registry_auth_envelopes_detect_auth_without_key(tmp_path):
+    state = reg.MultiAgentRegistry(str(tmp_path))
+    ok, problem = state._verify_registry_auth([(1, {"auth": {"sig": "x"}})])
+    assert ok is False
+    assert problem == "authenticated registry requires HMAC key"
+
+
+def test_verify_registry_auth_scan_skips_blank_lines(tmp_path):
+    state = reg.MultiAgentRegistry(str(tmp_path))
+    state.register(member("alice"))
+    registry = state.registry_path
+    registry.write_text("\n" + registry.read_text(encoding="utf-8"), encoding="utf-8")
+    assert state._verify_registry_auth() == (True, "")
