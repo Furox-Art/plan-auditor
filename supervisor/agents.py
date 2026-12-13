@@ -15,7 +15,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, ContextManager, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, ContextManager, Dict, List, Optional, Set, Tuple
 
 from scripts.integrity import (
     REGISTRY_HEAD_DOMAIN,
@@ -239,14 +239,20 @@ class MultiAgentRegistry:
             agents[agent.agent_id] = agent
         return True
 
-    def _verify_registry_auth(self) -> Tuple[bool, str]:
+    def _verify_registry_auth(
+        self, envelopes: list[tuple[int, Any]] | None = None
+    ) -> Tuple[bool, str]:
         try:
             key = runtime_key(self.root)
         except IntegrityKeyError as exc:
             return False, str(exc)
 
         if key is None:
-            if self.registry_path.exists():
+            if envelopes is not None:
+                for _line_no, value in envelopes:
+                    if isinstance(value, dict) and value.get("auth") is not None:
+                        return False, "authenticated registry requires HMAC key"
+            elif self.registry_path.exists():
                 try:
                     for line in self.registry_path.read_text(encoding="utf-8").splitlines():
                         if not line.strip():
@@ -266,24 +272,34 @@ class MultiAgentRegistry:
         if not self.head_path.exists():
             return False, "authenticated registry head missing"
         if self.registry_path.exists():
-            try:
-                lines = self.registry_path.read_text(encoding="utf-8").splitlines()
-            except OSError as exc:
-                return False, "registry unreadable during HMAC verification: %s" % exc
-            for line_no, line in enumerate(lines, 1):
-                if not line.strip():
-                    continue
+            if envelopes is not None:
+                for line_no, envelope in envelopes:
+                    if not isinstance(envelope, dict) or not verify_auth(
+                        key,
+                        REGISTRY_RECORD_DOMAIN,
+                        _registry_auth_payload(envelope),
+                        envelope.get("auth"),
+                    ):
+                        return False, f"registry line {line_no} HMAC authentication failed"
+            else:
                 try:
-                    envelope = json.loads(line)
-                except json.JSONDecodeError:
-                    return False, "registry line %s is not JSON" % line_no
-                if not isinstance(envelope, dict) or not verify_auth(
-                    key,
-                    REGISTRY_RECORD_DOMAIN,
-                    _registry_auth_payload(envelope),
-                    envelope.get("auth"),
-                ):
-                    return False, "registry line %s HMAC authentication failed" % line_no
+                    lines = self.registry_path.read_text(encoding="utf-8").splitlines()
+                except OSError as exc:
+                    return False, "registry unreadable during HMAC verification: %s" % exc
+                for line_no, line in enumerate(lines, 1):
+                    if not line.strip():
+                        continue
+                    try:
+                        envelope = json.loads(line)
+                    except json.JSONDecodeError:
+                        return False, "registry line %s is not JSON" % line_no
+                    if not isinstance(envelope, dict) or not verify_auth(
+                        key,
+                        REGISTRY_RECORD_DOMAIN,
+                        _registry_auth_payload(envelope),
+                        envelope.get("auth"),
+                    ):
+                        return False, "registry line %s HMAC authentication failed" % line_no
         try:
             head = json.loads(self.head_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
@@ -309,6 +325,7 @@ class MultiAgentRegistry:
         tail = REGISTRY_GENESIS
         saw_v2 = False
         saw_legacy = False
+        auth_envelopes: list[tuple[int, Any]] = []
 
         if self.registry_path.exists():
             try:
@@ -333,6 +350,7 @@ class MultiAgentRegistry:
                     tampered = True
                     problem = problem or "line %s envelope is not an object" % line_no
                     continue
+                auth_envelopes.append((line_no, envelope))
                 rec = envelope.get("rec")
                 if not isinstance(rec, dict):
                     tampered = True
@@ -429,7 +447,7 @@ class MultiAgentRegistry:
         self.registry_legacy = legacy
         self.registry_problem = problem
         if not self.registry_tampered:
-            auth_ok, auth_problem = self._verify_registry_auth()
+            auth_ok, auth_problem = self._verify_registry_auth(auth_envelopes)
             if not auth_ok:
                 self.registry_tampered = True
                 self.registry_problem = auth_problem
