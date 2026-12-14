@@ -168,3 +168,10 @@ def test_documented_direct_script_execution_retains_canonical_plan_graph_contrac
     executed = runpy.run_path(contract.__file__)
     assert executed["effective_dependencies"] is plan_graph.effective_dependencies
     assert executed["plan_hash"](template()) == contract.plan_hash(template())
+
+
+def test_plan_hash_skips_non_dict_steps():
+    plan = template()
+    with_junk = copy.deepcopy(plan)
+    with_junk["steps"] = ["forged non-dict step", *plan["steps"]]
+    assert contract.plan_hash(with_junk) == contract.plan_hash(plan)
