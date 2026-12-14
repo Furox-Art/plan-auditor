@@ -14,6 +14,7 @@ verification contract. The plan's ``traffic`` block is part of that contract, so
 its schema validation lives here as well (``validate_traffic_contract``);
 ``exec_trust`` enforces the seal before anything executes.
 """
+
 from __future__ import annotations
 
 import copy
@@ -86,9 +87,7 @@ def validate_plan_name(name: str | None) -> str | None:
         return None
     value = str(name)
     if value in {".", ".."} or not PLAN_NAME_RE.fullmatch(value):
-        raise ValueError(
-            "invalid plan name; only [A-Za-z0-9._-] and a safe basename are allowed"
-        )
+        raise ValueError("invalid plan name; only [A-Za-z0-9._-] and a safe basename are allowed")
     if "/" in value or "\\" in value:
         raise ValueError("invalid plan name; cannot contain a path separator")
     return value
@@ -131,6 +130,63 @@ def contract_step(step: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _shallow_copy(value: Any) -> Any:
+    """One-level copy for the serialize-only hash paths (values are read, never mutated)."""
+    if isinstance(value, list):
+        return list(value)
+    if isinstance(value, dict):
+        return dict(value)
+    return value
+
+
+def _contract_step_shallow(step: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": step.get("id"),
+        "title": step.get("title"),
+        "depends_on": _shallow_copy(step.get("depends_on")),
+        "requires_outputs": _shallow_copy(step.get("requires_outputs", [])),
+        "outputs": _shallow_copy(step.get("outputs", [])),
+        "covers": _shallow_copy(step.get("covers", [])),
+        "verify": [dict(c) for c in step.get("verify", []) if isinstance(c, dict)],
+    }
+
+
+def _contract_plan_shallow(plan: dict[str, Any]) -> dict[str, Any]:
+    try:
+        dependencies = effective_dependencies(plan)
+    except Exception:
+        dependencies = {}
+    steps: list[dict[str, Any]] = []
+    for step in plan.get("steps", []):
+        if not isinstance(step, dict):
+            continue
+        contracted = _contract_step_shallow(step)
+        sid = step.get("id")
+        if isinstance(sid, int) and sid in dependencies:
+            contracted["depends_on"] = list(dependencies[sid])
+        steps.append(contracted)
+    contracted = {
+        "task": _shallow_copy(plan.get("task")),
+        "requirements": _shallow_copy(plan.get("requirements")),
+        "required_tools": _shallow_copy(plan.get("required_tools", [])),
+        "steps": steps,
+    }
+    if "traffic" in plan:
+        contracted["traffic"] = _shallow_copy(plan.get("traffic"))
+    return contracted
+
+
+def _legacy_v3_contract_plan_shallow(plan: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "task": _shallow_copy(plan.get("task")),
+        "requirements": _shallow_copy(plan.get("requirements")),
+        "required_tools": _shallow_copy(plan.get("required_tools", [])),
+        "steps": [
+            _contract_step_shallow(step) for step in plan.get("steps", []) if isinstance(step, dict)
+        ],
+    }
+
+
 def legacy_v3_contract_plan(plan: dict[str, Any]) -> dict[str, Any]:
     """Reproduce the exact v2.1.0/v3 seal hashing contract.
 
@@ -142,16 +198,12 @@ def legacy_v3_contract_plan(plan: dict[str, Any]) -> dict[str, Any]:
         "task": copy.deepcopy(plan.get("task")),
         "requirements": copy.deepcopy(plan.get("requirements")),
         "required_tools": copy.deepcopy(plan.get("required_tools", [])),
-        "steps": [
-            contract_step(step)
-            for step in plan.get("steps", [])
-            if isinstance(step, dict)
-        ],
+        "steps": [contract_step(step) for step in plan.get("steps", []) if isinstance(step, dict)],
     }
 
 
 def legacy_v3_plan_hash(plan: dict[str, Any]) -> str:
-    return canonical_digest(legacy_v3_contract_plan(plan))
+    return canonical_digest(_legacy_v3_contract_plan_shallow(plan))
 
 
 def contract_plan(plan: dict[str, Any]) -> dict[str, Any]:
@@ -187,7 +239,7 @@ def contract_plan(plan: dict[str, Any]) -> dict[str, Any]:
 
 
 def canonical_plan(plan: dict[str, Any]) -> str:
-    return canonical_json(contract_plan(plan))
+    return canonical_json(_contract_plan_shallow(plan))
 
 
 def plan_hash(plan: dict[str, Any]) -> str:
