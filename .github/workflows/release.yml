@@ -38,8 +38,8 @@ jobs:
       - name: Install package, tests, and build tooling
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "build==1.6.1" "twine==7.0.0"
-          python -m pip install . pytest
+          python -m pip install -r constraints.txt
+          python -m pip install -r constraints.txt && python -m pip install .
       - name: Require one version across every source
         run: python .github/scripts/check_version_lockstep.py
       - name: Run full regression suite
@@ -80,7 +80,7 @@ jobs:
       - name: Build real wheel
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "build==1.6.1"
+          python -m pip install -r constraints.txt
           python -m build --wheel
       - name: Install wheel in clean venv and run full CLI smoke
         run: python tests/wheel_cli_smoke.py --wheel-dir dist

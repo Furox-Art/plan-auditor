@@ -32,7 +32,7 @@ jobs:
       - name: Install package and test dependency
         run: |
           python -m pip install --upgrade pip
-          python -m pip install . pytest pytest-cov
+          python -m pip install -r constraints.txt && python -m pip install .
       - name: Activate immutable host request contract
         run: plan-auditor request init . --file .plan-auditor/request-source.json
       - name: Validate plan schema
@@ -183,7 +183,7 @@ jobs:
           cache: 'pip'
           cache-dependency-path: pyproject.toml
       - name: Install package and audit dependency
-        run: python -m pip install . pytest
+        run: python -m pip install -r constraints.txt && python -m pip install .
       - name: Activate immutable host request contract
         run: plan-auditor request init . --file .plan-auditor/request-source.json
       - name: Prepare sealed and audited workspace
@@ -288,7 +288,7 @@ jobs:
       - name: Install package and test dependency
         run: |
           python -m pip install --upgrade pip
-          python -m pip install . pytest
+          python -m pip install -r constraints.txt && python -m pip install .
       - name: Run full regression suite
         run: python -m pytest tests/ -q
       - name: Run Fibonacci regression
@@ -334,7 +334,7 @@ jobs:
       - name: Install package and test dependency
         run: |
           python -m pip install --upgrade pip
-          python -m pip install . pytest
+          python -m pip install -r constraints.txt && python -m pip install .
       - name: Run unit tests on Windows
         shell: bash
         run: |

@@ -35,7 +35,7 @@ jobs:
       - name: Build wheel from source checkout
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "build==1.6.1"
+          python -m pip install -r constraints.txt
           python -m build --wheel
       - name: Install wheel into fresh venv and exercise real CLI
         run: python tests/wheel_cli_smoke.py --wheel-dir dist
